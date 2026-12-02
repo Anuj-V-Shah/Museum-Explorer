@@ -1,41 +1,41 @@
-Item,Location
-Painting,Floor 1 Room 101
-Sculpture,Floor 2 Room 205
-Ancient Coins,Floor 1 Room 103
-Old Manuscripts,Floor 3 Room 301
-Oil Portrait,Floor 1 Room 101
-Watercolor Landscape,Floor 1 Room 101
-Still Life Painting,Floor 1 Room 101
-Woodblock Print,Floor 1 Room 101
-Fossil Ammonite,Floor 1 Room 102
-Trilobite Fossil,Floor 1 Room 102
-Petrified Wood,Floor 1 Room 102
-Quartz Geode,Floor 1 Room 102
-Roman Denarius,Floor 1 Room 103
-Greek Silver Drachma,Floor 1 Room 103
-Byzantine Gold Coin,Floor 1 Room 103
-Medieval Silver Penny,Floor 1 Room 103
-Greek Terracotta Vase,Floor 2 Room 201
-Roman Glass Bottle,Floor 2 Room 201
-Egyptian Faience Beads,Floor 2 Room 201
-Mesopotamian Clay Tablet,Floor 2 Room 201
-Porcelain Teapot,Floor 2 Room 203
-Ceramic Tile Panel,Floor 2 Room 203
-Woven Tapestry,Floor 2 Room 203
-Embroidered Silk Robe,Floor 2 Room 203
-Marble Bust,Floor 2 Room 205
-Bronze Figurine,Floor 2 Room 205
-Carved Wooden Mask,Floor 2 Room 205
-Limestone Relief,Floor 2 Room 205
-Illuminated Book of Hours,Floor 3 Room 301
-Handwritten Herbal,Floor 3 Room 301
-Medieval Choir Book,Floor 3 Room 301
-Early Printed Atlas,Floor 3 Room 301
-Brass Telescope,Floor 3 Room 302
-Pocket Sundial,Floor 3 Room 302
-Astrolabe,Floor 3 Room 302
-Marine Chronometer,Floor 3 Room 302
-Daguerreotype Portrait,Floor 3 Room 304
-Box Camera,Floor 3 Room 304
-Glass Plate Negative,Floor 3 Room 304
-Early Film Projector,Floor 3 Room 304
+Item,Location,Description
+Painting,Floor 1 Room 101,An artwork made with pigment on a surface. Look for the way color and brushstrokes draw your eye across the image.
+Sculpture,Floor 2 Room 205,A three-dimensional artwork. Notice how its outline and the shadows it casts change with your viewpoint.
+Ancient Coins,Floor 1 Room 103,Coins from the ancient world. Their stamped designs can reveal what a community valued and who held power.
+Old Manuscripts,Floor 3 Room 301,Handwritten documents that preserve the work of earlier scribes. Notice how the writing and layout guide the reader across the page.
+Oil Portrait,Floor 1 Room 101,A portrait painted with pigments mixed in oil. Oil paint can be blended slowly to build soft transitions of light and shadow.
+Watercolor Landscape,Floor 1 Room 101,A landscape painted with water-based pigments. Thin washes can let the paper show through and give the scene a sense of light.
+Still Life Painting,Floor 1 Room 101,A painting of arranged objects. Look for how the artist uses spacing and light to make familiar forms stand out.
+Woodblock Print,Floor 1 Room 101,An image printed from a carved wooden block. The raised areas hold the ink that transfers to paper.
+Fossil Ammonite,Floor 1 Room 102,The fossil of an extinct marine animal related to squid and octopuses. Its coiled shell was divided into chambers.
+Trilobite Fossil,Floor 1 Room 102,The fossil of an extinct marine arthropod. Its protective outer shell was divided lengthwise into three lobes.
+Petrified Wood,Floor 1 Room 102,Fossil wood that turned to stone as minerals filled or replaced its tissues. The original grain can remain visible.
+Quartz Geode,Floor 1 Room 102,A rock with a hollow interior lined with quartz crystals. The crystals grew inward from the cavity walls.
+Roman Denarius,Floor 1 Room 103,A silver coin used in ancient Rome. Denarii often carried portraits and symbols that circulated with the money itself.
+Greek Silver Drachma,Floor 1 Room 103,A silver coin used in the ancient Greek world. Coin designs could identify the city or authority that issued them.
+Byzantine Gold Coin,Floor 1 Room 103,A gold coin from the Byzantine Empire. Portraits and religious symbols were common on Byzantine gold coinage.
+Medieval Silver Penny,Floor 1 Room 103,A silver coin of a type widely used in medieval Europe. Its stamped design can offer clues to where and under whom it was made.
+Greek Terracotta Vase,Floor 2 Room 201,A vessel made from fired clay. Greek potters shaped vases for uses such as storing oil or serving wine.
+Roman Glass Bottle,Floor 2 Room 201,A glass vessel from the Roman world. Small bottles of this kind could hold oils or perfumes.
+Egyptian Faience Beads,Floor 2 Room 201,"Beads made from faience, a silica-rich material with a glassy surface. Ancient Egyptian artisans often made it in blues and greens."
+Mesopotamian Clay Tablet,Floor 2 Room 201,A clay writing surface from ancient Mesopotamia. Scribes pressed wedge-shaped signs into damp clay to record information.
+Porcelain Teapot,Floor 2 Room 203,"A vessel for brewing and pouring tea. Porcelain is fired at high temperatures to create a hard, often translucent ceramic."
+Ceramic Tile Panel,Floor 2 Room 203,A decorative surface made from fired clay tiles. Individual tiles can be arranged to form repeating patterns or a larger image.
+Woven Tapestry,Floor 2 Room 203,A textile whose design is woven into the fabric. Colored threads pass across lengthwise threads to build up the image.
+Embroidered Silk Robe,Floor 2 Room 203,A silk garment decorated with stitches. The embroidery adds pattern and texture to the surface of the woven cloth.
+Marble Bust,Floor 2 Room 205,A sculpture of a person's head and upper body carved from marble. Light and shadow help bring out the facial features.
+Bronze Figurine,Floor 2 Room 205,"A small sculpture made of bronze, an alloy usually made from copper and tin. Bronze can be cast to capture fine details."
+Carved Wooden Mask,Floor 2 Room 205,A mask shaped by carving wood. Look for how the openings and raised features create expression through light and shadow.
+Limestone Relief,Floor 2 Room 205,A design carved into a limestone surface. Light catches the carved edges and makes the forms easier to see.
+Illuminated Book of Hours,Floor 3 Room 301,A book of prayers for different times of day. Its painted decorations are known as illumination.
+Handwritten Herbal,Floor 3 Room 900,A handwritten guide to plants. Herbals recorded how people identified plants and used them in remedies or daily life.
+Medieval Choir Book,Floor 3 Room 301,A book of music for singers in medieval worship. Choir books often used large lettering and notation so several people could share a page.
+Early Printed Atlas,Floor 3 Room 301,A bound collection of printed maps. Atlases show how mapmakers represented places and organized geographic knowledge.
+Brass Telescope,Floor 3 Room 302,An optical instrument with a brass body. It gathers light to make distant objects appear larger and easier to see.
+Pocket Sundial,Floor 3 Room 302,"A portable dial that uses a shadow to show local solar time. As the sun appears to move, the shadow crosses the marked scale."
+Astrolabe,Floor 3 Room 302,An instrument that uses the positions of the sun and stars to solve problems such as finding the time of day.
+Marine Chronometer,Floor 3 Room 302,A precision clock designed for use at sea. Navigators compared its time with local solar time to determine longitude.
+Daguerreotype Portrait,Floor 3 Room 304,"An early photographic portrait made directly on a polished, silver-coated plate. Each plate holds a unique image."
+Box Camera,Floor 3 Room 304,A camera built around a simple light-tight box. Many box cameras made everyday snapshots easier to take.
+Glass Plate Negative,Floor 3 Room 304,A photographic negative on a glass plate. Photographers could use it to make several prints of the same image.
+Early Film Projector,Floor 3 Room 304,"A machine that shines light through successive frames of film. Seen in rapid sequence, the projected pictures appear to move."

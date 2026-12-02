@@ -1,0 +1,368 @@
+"""Museum entry desk and its interactive ID badge."""
+
+import math
+import time
+import tkinter as tk
+from tkinter import font, ttk
+
+
+STAGE_COLORS = {
+    "Light": ("#e9ede4", "#cbd6c7", "#aebfae", "#acb8a6", "#46594c"),
+    "Dark": ("#304039", "#202e28", "#44564a", "#18241d", "#c8d5c9"),
+}
+PASS_COLORS = {
+    "Visitor": ("#f5e3c9", "#86421f"),
+    "Employee": ("#d7e5d7", "#265443"),
+}
+
+
+class LoginPage(ttk.Frame):
+    """Collect a name for both passes and a password for employee access."""
+
+    def __init__(self, parent, styles, theme, visit, sign_in, role="Visitor"):
+        super().__init__(parent)
+        self.role = None
+        self.visit = visit
+        self.sign_in = sign_in
+        self.name = tk.StringVar(self)
+        self.password = tk.StringVar(self)
+        self.status = tk.StringVar(self)
+
+        self.columnconfigure(0, weight=5, uniform="entry")
+        self.columnconfigure(1, weight=6, uniform="entry")
+        self.rowconfigure(0, weight=1)
+
+        panel = ttk.Frame(self, style="EntryDesk.TFrame", padding=(32, 16))
+        panel.grid(row=0, column=0, sticky="nsew")
+        panel.columnconfigure(0, weight=1)
+        panel.rowconfigure(0, weight=1)
+        form = ttk.Frame(panel, style="EntryDesk.TFrame")
+        form.grid(row=0, column=0, sticky="ew")
+        form.columnconfigure(0, weight=1)
+
+        self.welcome_font = font.Font(self, family=styles.heading_font[0], size=-52)
+        title = ttk.Label(form, text="Welcome to\nThe Museum.", style="Panel.TLabel", font=self.welcome_font)
+        title.grid(row=0, column=0, sticky="w")
+        form.bind("<Configure>", self._fit_heading)
+        self.instructions = ttk.Label(form, style="Intro.Panel.TLabel", wraplength=255)
+        self.instructions.grid(row=1, column=0, sticky="w", pady=(8, 19))
+
+        role_picker = ttk.Frame(form, style="EntryDesk.TFrame")
+        role_picker.grid(row=2, column=0, sticky="ew", pady=(0, 17))
+        role_picker.columnconfigure((0, 1), weight=1, uniform="pass")
+        self.role_buttons = {}
+        for column, option in enumerate(PASS_COLORS):
+            button = ttk.Button(role_picker, text=option, command=lambda selected=option: self.select_role(selected))
+            button.grid(row=0, column=column, sticky="ew", padx=(0, 4) if column == 0 else (4, 0))
+            self.role_buttons[option] = button
+
+        ttk.Label(form, text="Your name", style="Field.Panel.TLabel").grid(
+            row=3, column=0, sticky="w", pady=(0, 5)
+        )
+        self.name_entry = ttk.Entry(form, textvariable=self.name, font=styles.body_font, width=12)
+        self.name_entry.grid(row=4, column=0, sticky="ew")
+
+        self.password_label = ttk.Label(form, text="Password", style="Field.Panel.TLabel")
+        self.password_label.grid(row=5, column=0, sticky="w", pady=(10, 5))
+        self.password_entry = ttk.Entry(
+            form, textvariable=self.password, font=styles.body_font, width=12, show="•"
+        )
+        self.password_entry.grid(row=6, column=0, sticky="ew")
+
+        self.continue_button = ttk.Button(form, style="Primary.TButton", command=self._submit)
+        self.continue_button.grid(row=7, column=0, sticky="ew", pady=(15, 0))
+        status = ttk.Label(form, textvariable=self.status, style="Error.Panel.TLabel", wraplength=255)
+        status.grid(row=8, column=0, sticky="ew", pady=(8, 0))
+
+        self.badge = BadgeCanvas(self, theme, styles)
+        self.badge.grid(row=0, column=1, sticky="nsew")
+        self.name.trace_add("write", self._name_changed)
+        self.password.trace_add("write", self._clear_status)
+        self.name_entry.bind("<Return>", self._submit)
+        self.password_entry.bind("<Return>", self._submit)
+        self.select_role(role)
+
+    def _fit_heading(self, event):
+        size = max(34, min(52, event.width // 5))
+        if self.welcome_font.cget("size") != -size:
+            self.welcome_font.configure(size=-size)
+
+    def select_role(self, role):
+        if self.role == role:
+            self.name_entry.focus_set()
+            return
+        self.role = role
+        employee = role == "Employee"
+        for option, button in self.role_buttons.items():
+            button.configure(style="Selected.Pass.TButton" if option == role else "Pass.TButton")
+        if employee:
+            self.password_label.grid()
+            self.password_entry.grid()
+        else:
+            self.password_label.grid_remove()
+            self.password_entry.grid_remove()
+        self.password.set("")
+        self.instructions.configure(text=(
+            "Sign in to manage the museum collection."
+            if employee else "Make a visitor pass and explore the collection."
+        ))
+        self.continue_button.configure(text="Sign in  →" if employee else "Explore collection  →")
+        self.badge.set_pass(role, self.name.get())
+        self.badge.nudge(0.75 if employee else -0.75)
+        self.name_entry.focus_set()
+
+    def set_theme(self, theme):
+        self.badge.set_theme(theme)
+
+    def _name_changed(self, *_):
+        self._clear_status()
+        self.badge.set_pass(self.role, self.name.get())
+
+    def _clear_status(self, *_):
+        self.status.set("")
+
+    def _submit(self, event=None):
+        name = self.name.get().strip()
+        password = self.password.get()
+        if not name:
+            self.status.set("Enter your name to make your pass.")
+            self.name_entry.focus_set()
+        elif self.role == "Visitor":
+            self.visit(name)
+        elif not password:
+            if event is not None and event.widget is self.name_entry:
+                self.password_entry.focus_set()
+                return "break"
+            self.status.set("Enter your employee password.")
+            self.password_entry.focus_set()
+        else:
+            error = self.sign_in(name, password)
+            if error:
+                self.status.set(error)
+                self.password_entry.focus_set()
+                self.password_entry.selection_range(0, "end")
+        return "break"
+
+
+class BadgeCanvas(tk.Canvas):
+    """Draw a lanyard and move the pass as a spring-loaded pendulum."""
+
+    def __init__(self, parent, theme, styles):
+        super().__init__(parent, width=1, height=1, highlightthickness=0, borderwidth=0,
+                         cursor="hand2", takefocus=True)
+        self.theme = theme
+        self.role = "Visitor"
+        self.name = ""
+        self.name_lines = ()
+        self.origin = (0, 0)
+        self.scale = 1
+        self.angle = -0.19
+        self.velocity = 0
+        self.drag_angle = None
+        self.drag_offset = 0
+        self.press_position = None
+        self.tick_time = self.start_time = time.monotonic()
+        self.fonts = {
+            "name": font.Font(self, family=styles.heading_font[0], size=-38),
+            "brand": font.Font(self, family=styles.body_font[0], size=-12, weight="bold"),
+            "role": font.Font(self, family=styles.body_font[0], size=-11, weight="bold"),
+            "hint": font.Font(self, family=styles.body_font[0], size=-13),
+        }
+
+        self.bind("<Configure>", self._draw_stage)
+        self.bind("<ButtonPress-1>", self._grab)
+        self.bind("<B1-Motion>", self._drag)
+        self.bind("<ButtonRelease-1>", self._release)
+        self.bind("<space>", lambda event: self.nudge(2.0))
+        self.bind("<FocusIn>", self._draw_stage)
+        self.bind("<FocusOut>", self._draw_stage)
+        self.timer = self.after(33, self._tick)
+
+    def destroy(self):
+        self.after_cancel(self.timer)
+        super().destroy()
+
+    def set_theme(self, theme):
+        self.theme = theme
+        self._draw_stage()
+
+    def set_pass(self, role, name):
+        name = " ".join(name.split())
+        if name and not self.name:
+            self.nudge(0.32)
+        self.role = role
+        self.name = name
+        self._fit_name()
+        self._draw_badge()
+
+    def nudge(self, velocity):
+        self.velocity += velocity
+
+    def _fit_name(self):
+        name = self.name or "Your name"
+        name_font = self.fonts["name"]
+        line_width = 178 * self.scale
+        for size in (39, 34, 29, 24, 20):
+            name_font.configure(size=-max(1, round(size * self.scale)))
+            if name_font.measure(name) <= line_width:
+                self.name_lines = (name,)
+                return
+            for index, character in enumerate(name):
+                if character == " ":
+                    first, second = name[:index], name[index + 1:]
+                    if max(name_font.measure(first), name_font.measure(second)) <= line_width:
+                        self.name_lines = (first, second)
+                        return
+
+        if " " in name:
+            first, second = name.split(" ", 1)
+        else:
+            first, second = name, ""
+        self.name_lines = tuple(self._shorten(part, line_width) for part in (first, second) if part)
+
+    def _shorten(self, text, width):
+        measure = self.fonts["name"].measure
+        if measure(text) <= width:
+            return text
+        end = min(len(text), 80)
+        while end and measure(text[:end] + "…") > width:
+            end -= 1
+        return text[:end] + "…"
+
+    def _grab(self, event):
+        self.focus_set()
+        self.press_position = (event.x, event.y)
+        self.drag_angle = self.angle
+        self.drag_offset = self.angle - self._pointer_angle(event)
+        self.configure(cursor="fleur")
+
+    def _pointer_angle(self, event):
+        center_x = self.origin[0] + 245 * self.scale
+        return math.atan2(center_x - event.x, max(75 * self.scale, event.y))
+
+    def _drag(self, event):
+        self.drag_angle = max(-0.74, min(0.74, self._pointer_angle(event) + self.drag_offset))
+
+    def _release(self, event):
+        self.drag_angle = None
+        if self.press_position and math.dist(self.press_position, (event.x, event.y)) < 6:
+            self.nudge(2.0 if self.angle < 0 else -2.0)
+        self.press_position = None
+        self.configure(cursor="hand2")
+
+    def _tick(self):
+        now = time.monotonic()
+        dt = min(0.05, now - self.tick_time)
+        self.tick_time = now
+        if self.drag_angle is None:
+            rest = -0.19 + 0.095 * math.sin((now - self.start_time) * 1.8)
+            acceleration = 18 * (rest - self.angle) - 3.2 * self.velocity
+        else:
+            acceleration = 105 * (self.drag_angle - self.angle) - 15 * self.velocity
+        self.velocity += acceleration * dt
+        self.angle += self.velocity * dt
+        self._draw_badge()
+        self.timer = self.after(33, self._tick)
+
+    def _draw_stage(self, event=None):
+        width, height = self.winfo_width(), self.winfo_height()
+        self.delete("stage")
+        top, bottom, line, _, ink = STAGE_COLORS[self.theme]
+        self.configure(background=bottom)
+        self.scale = min(width / 490, height / 540, 1.45)
+        self.origin = ((width - 490 * self.scale) / 2, max(0, (height - 540 * self.scale) / 2))
+        top_rgb = bytes.fromhex(top[1:])
+        bottom_rgb = bytes.fromhex(bottom[1:])
+        for stripe in range(36):
+            ratio = stripe / 35
+            color = "#" + bytes(round(a + (b - a) * ratio) for a, b in zip(top_rgb, bottom_rgb)).hex()
+            self.create_rectangle(0, height * stripe / 36, width, height * (stripe + 1) / 36,
+                                  fill=color, outline="", tags="stage")
+
+        center_x = width / 2
+        center_y = self.origin[1] + 283 * self.scale
+        for radius in (149, 154, 194):
+            r = radius * self.scale
+            self.create_oval(center_x - r, center_y - r, center_x + r, center_y + r,
+                             outline=line, width=1, tags="stage")
+
+        self.fonts["hint"].configure(size=-max(11, round(13 * self.scale)))
+        self.create_text(center_x, height - max(16, 24 * self.scale), text="Drag the badge or press Space",
+                         fill=ink, font=self.fonts["hint"], tags="stage")
+        if self.focus_get() == self:
+            self.create_rectangle(2, 2, width - 2, height - 2, outline=ink, width=2, tags="stage")
+        for key, size in (("brand", 13), ("role", 11)):
+            self.fonts[key].configure(size=-max(1, round(size * self.scale)))
+        self._fit_name()
+        self._draw_badge()
+
+    def _draw_badge(self):
+        self.delete("badge")
+        scale = self.scale
+        ox, oy = self.origin
+        sine, cosine = math.sin(self.angle), math.cos(self.angle)
+        degrees = -math.degrees(self.angle)
+        swing = max(-0.75, min(0.75, self.angle))
+        hook_x = ox + (245 - 96 * swing) * scale
+        hook_y = oy + (128 - 32 * abs(swing)) * scale
+        _, _, border, shadow, _ = STAGE_COLORS[self.theme]
+        pass_color, accent = PASS_COLORS[self.role]
+
+        def points(*coords, offset=(0, 0)):
+            transformed = []
+            for x, y in zip(coords[::2], coords[1::2]):
+                transformed.extend((hook_x + (x * cosine - y * sine + offset[0]) * scale,
+                                    hook_y + (x * sine + y * cosine + offset[1]) * scale))
+            return transformed
+
+        def plate(left, top, right, bottom, radius, fill, outline="", offset=(0, 0)):
+            corners = (
+                left, top + radius, left, top, left + radius, top,
+                right - radius, top, right, top, right, top + radius,
+                right, bottom - radius, right, bottom, right - radius, bottom,
+                left + radius, bottom, left, bottom, left, bottom - radius,
+            )
+            self.create_polygon(*points(*corners, offset=offset), fill=fill, outline=outline,
+                                width=max(1, scale), smooth=True, tags="badge")
+
+        def label(x, y, text, color, face, anchor="center"):
+            self.create_text(*points(x, y), text=text, fill=color, font=self.fonts[face],
+                             angle=degrees, anchor=anchor, tags="badge")
+
+        # The straps bend independently and meet behind the metal clip.
+        for start, bow in ((143, -37), (358, 37)):
+            strap = (ox + (start + (40 if bow < 0 else -40)) * scale, -40 * scale,
+                     ox + (start - 13 * swing) * scale, oy + 25 * scale,
+                     hook_x + (bow - 29 * swing) * scale, hook_y - 50 * scale,
+                     hook_x, hook_y - 2 * scale)
+            for dx, dy, weight, color in ((4, 6, 16, shadow), (0, 0, 14, "#243c33"),
+                                           (-1, 0, 1.5, "#577566")):
+                shifted = [value + (dx if index % 2 == 0 else dy) * scale
+                           for index, value in enumerate(strap)]
+                self.create_line(*shifted, fill=color, width=max(1, weight * scale), smooth=True,
+                                 capstyle="round", splinesteps=14, tags="badge")
+
+        plate(-115, 12, 115, 330, 15, shadow, offset=(9, 13))
+        plate(-115, 12, 115, 330, 15, "#e1e8de", border)
+        plate(-110, 17, 110, 325, 12, "#f1f3ed", "#ffffff")
+        plate(-102, 49, 102, 316, 6, "#fbf8f0", "#d4dacd")
+        plate(-99, 272, 99, 313, 4, pass_color)
+        self.create_line(*points(-98, 269, 98, 269), fill="#deddd2", tags="badge")
+
+        plate(-20, 26, 20, 36, 5, "#c1cbbf", "#a9b7a8")
+        plate(-9, -7, 9, 26, 5, "#aab4ac", "#6a7b70")
+        plate(-5, -5, 5, 22, 3, "#e6e9e1")
+        self.create_line(*points(-3, 18, -3, 27, 0, 31, 4, 27), fill="#596c60",
+                         width=max(1, 2 * scale), smooth=True, tags="badge")
+
+        self.create_line(*points(-77, 95, -77, 84, -73, 79, -68, 77,
+                                 -63, 79, -59, 84, -59, 95, -77, 95),
+                         fill=accent, width=max(1, 2 * scale), joinstyle="round", tags="badge")
+        label(-48, 87, "THE MUSEUM", "#29372e", "brand", anchor="w")
+        self.create_line(*points(-79, 113, 79, 113), fill="#deddd2", tags="badge")
+
+        text_height = self.fonts["name"].metrics("linespace") / scale * 0.94
+        for index, line in enumerate(self.name_lines):
+            y = 190 + (index - (len(self.name_lines) - 1) / 2) * text_height
+            label(0, y, line, accent if index or not self.name else "#27352b", "name")
+        label(0, 292, f"{self.role.upper()} PASS", accent, "role")

@@ -3,7 +3,10 @@
 import math
 import time
 import tkinter as tk
+from textwrap import wrap
 from tkinter import font, ttk
+
+from museum_info import MUSEUM_NAME
 
 
 STAGE_COLORS = {
@@ -14,6 +17,8 @@ PASS_COLORS = {
     "Visitor": ("#f5e3c9", "#86421f"),
     "Employee": ("#d7e5d7", "#265443"),
 }
+MUSEUM_NAME_LINES = wrap(MUSEUM_NAME, width=17)
+MAX_HEADING_SIZE = 46
 
 
 class LoginPage(ttk.Frame):
@@ -40,15 +45,17 @@ class LoginPage(ttk.Frame):
         form.grid(row=0, column=0, sticky="ew")
         form.columnconfigure(0, weight=1)
 
-        self.welcome_font = font.Font(self, family=styles.heading_font[0], size=-52)
-        title = ttk.Label(form, text="Welcome to\nThe Museum.", style="Panel.TLabel", font=self.welcome_font)
-        title.grid(row=0, column=0, sticky="w")
+        self.welcome_font = font.Font(self, family=styles.heading_font[0], size=-MAX_HEADING_SIZE)
+        self.heading_width = max(self.welcome_font.measure(line) for line in MUSEUM_NAME_LINES)
+        self.heading = ttk.Label(form, text="\n".join(MUSEUM_NAME_LINES), style="Panel.TLabel",
+                                 font=self.welcome_font)
+        self.heading.grid(row=0, column=0, sticky="w")
         form.bind("<Configure>", self._fit_heading)
         self.instructions = ttk.Label(form, style="Intro.Panel.TLabel", wraplength=255)
-        self.instructions.grid(row=1, column=0, sticky="w", pady=(8, 19))
+        self.instructions.grid(row=1, column=0, sticky="w", pady=(6, 12))
 
         role_picker = ttk.Frame(form, style="EntryDesk.TFrame")
-        role_picker.grid(row=2, column=0, sticky="ew", pady=(0, 17))
+        role_picker.grid(row=2, column=0, sticky="ew", pady=(0, 12))
         role_picker.columnconfigure((0, 1), weight=1, uniform="pass")
         self.role_buttons = {}
         for column, option in enumerate(PASS_COLORS):
@@ -63,16 +70,16 @@ class LoginPage(ttk.Frame):
         self.name_entry.grid(row=4, column=0, sticky="ew")
 
         self.password_label = ttk.Label(form, text="Password", style="Field.Panel.TLabel")
-        self.password_label.grid(row=5, column=0, sticky="w", pady=(10, 5))
+        self.password_label.grid(row=5, column=0, sticky="w", pady=(8, 5))
         self.password_entry = ttk.Entry(
             form, textvariable=self.password, font=styles.body_font, width=12, show="•"
         )
         self.password_entry.grid(row=6, column=0, sticky="ew")
 
         self.continue_button = ttk.Button(form, style="Primary.TButton", command=self._submit)
-        self.continue_button.grid(row=7, column=0, sticky="ew", pady=(15, 0))
+        self.continue_button.grid(row=7, column=0, sticky="ew", pady=(10, 0))
         status = ttk.Label(form, textvariable=self.status, style="Error.Panel.TLabel", wraplength=255)
-        status.grid(row=8, column=0, sticky="ew", pady=(8, 0))
+        status.grid(row=8, column=0, sticky="ew", pady=(5, 0))
 
         self.badge = BadgeCanvas(self, theme, styles)
         self.badge.grid(row=0, column=1, sticky="nsew")
@@ -83,9 +90,10 @@ class LoginPage(ttk.Frame):
         self.select_role(role)
 
     def _fit_heading(self, event):
-        size = max(34, min(52, event.width // 5))
+        size = max(1, min(MAX_HEADING_SIZE, (event.width - 4) * MAX_HEADING_SIZE // self.heading_width))
         if self.welcome_font.cget("size") != -size:
             self.welcome_font.configure(size=-size)
+            self.heading.configure(font=self.welcome_font)
 
     def select_role(self, role):
         if self.role == role:
@@ -103,7 +111,7 @@ class LoginPage(ttk.Frame):
             self.password_entry.grid_remove()
         self.password.set("")
         self.instructions.configure(text=(
-            "Sign in to manage the museum collection."
+            "Manage the museum collection."
             if employee else "Make a visitor pass and explore the collection."
         ))
         self.continue_button.configure(text="Sign in  →" if employee else "Explore collection  →")
@@ -358,7 +366,8 @@ class BadgeCanvas(tk.Canvas):
         self.create_line(*points(-77, 95, -77, 84, -73, 79, -68, 77,
                                  -63, 79, -59, 84, -59, 95, -77, 95),
                          fill=accent, width=max(1, 2 * scale), joinstyle="round", tags="badge")
-        label(-48, 87, "THE MUSEUM", "#29372e", "brand", anchor="w")
+        for index, line in enumerate(MUSEUM_NAME_LINES):
+            label(-48, 80 + index * 16, line.upper(), "#29372e", "brand", anchor="w")
         self.create_line(*points(-79, 113, 79, 113), fill="#deddd2", tags="badge")
 
         text_height = self.fonts["name"].metrics("linespace") / scale * 0.94

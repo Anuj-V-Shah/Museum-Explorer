@@ -10,10 +10,10 @@ from directions_page import DirectionsPage
 from login_page import LoginPage
 from museum_collection import MuseumCollection
 from museum_employees import MuseumEmployees
+from museum_info import MUSEUM_NAME
 from museum_style import HERO_BACKGROUND, MuseumStyle
+from visitor_page import VisitorPage
 
-
-MUSEUM_NAME = "The Museum"
 
 
 class MuseumApp:
@@ -24,6 +24,7 @@ class MuseumApp:
         self.collection = collection if collection is not None else MuseumCollection()
         self.employees = employees if employees is not None else MuseumEmployees()
         self.login_page = None
+        self.visitor_page = None
         self.directions_page = None
         self.directions_previous_focus = None
         self.theme = "Light"
@@ -52,7 +53,7 @@ class MuseumApp:
         badge.create_arc(10, 8, 28, 26, start=0, extent=180, style="arc",
                          outline="#e2c7a0", width=2)
         badge.create_line(10, 17, 10, 29, 28, 29, 28, 17, fill="#e2c7a0", width=2)
-        ttk.Label(header, text="Collection directory", style="Brand.TLabel").grid(
+        ttk.Label(header, text=MUSEUM_NAME, style="Brand.TLabel").grid(
             row=0, column=1, sticky="w"
         )
 
@@ -73,6 +74,8 @@ class MuseumApp:
         self.theme_button.configure(text="Dark mode" if self.theme == "Light" else "Light mode")
         if self.login_page is not None:
             self.login_page.set_theme(self.theme)
+        if self.visitor_page is not None:
+            self.visitor_page.set_theme(self.theme)
         if self.directions_page is not None:
             self.directions_page.set_theme(self.theme)
 
@@ -90,6 +93,7 @@ class MuseumApp:
         for widget in self.content.winfo_children():
             widget.destroy()
         self.login_page = None
+        self.visitor_page = None
 
     def show_directions(self):
         if self.directions_page is not None:
@@ -132,45 +136,7 @@ class MuseumApp:
 
     def show_search(self, name):
         self.clear_page()
-        navigation = ttk.Frame(self.content)
-        navigation.pack(fill="x")
-        ttk.Button(navigation, text="← End visit", command=self.show_home).pack(side="left")
-        ttk.Label(navigation, text=f"Visitor · {name}", style="Muted.TLabel", wraplength=330).pack(side="right")
-
-        panel = ttk.Frame(self.content, style="Panel.TFrame")
-        panel.pack(fill="x", padx=70, pady=(26, 0))
-        panel.columnconfigure(0, weight=1)
-        ttk.Label(panel, text="Find an item", style="Heading.Panel.TLabel").grid(
-            row=0, column=0, columnspan=2, sticky="w"
+        self.visitor_page = VisitorPage(
+            self.content, self.collection, name, self.styles, self.theme, self.show_home
         )
-        ttk.Label(panel, text="Item name", style="Field.Panel.TLabel").grid(
-            row=1, column=0, sticky="w", pady=(22, 6)
-        )
-        entry = ttk.Entry(panel, font=self.styles.body_font)
-        entry.grid(row=2, column=0, sticky="ew", padx=(0, 10))
-        result = ttk.Label(panel, style="Status.Panel.TLabel", wraplength=420)
-        result.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(16, 0))
-        result.grid_remove()
-
-        def show_result(event=None):
-            item_name = entry.get()
-            if item_name.strip():
-                try:
-                    item = self.collection.find_item(item_name)
-                    if item is None:
-                        message = "Item is not in the museum."
-                    else:
-                        message = f"{item['Item']} is located at {item['Location']}."
-                        description = item.get("Description")
-                        if description:
-                            message += f"\n\n{description}"
-                except (OSError, UnicodeError, csv.Error, KeyError):
-                    message = "Could not read museum.csv."
-            else:
-                message = "Enter the name of the item you want to find."
-            result.configure(text=message)
-            result.grid()
-
-        ttk.Button(panel, text="Search", style="Primary.TButton", command=show_result).grid(row=2, column=1)
-        entry.bind("<Return>", show_result)
-        entry.focus_set()
+        self.visitor_page.pack(fill="both", expand=True)

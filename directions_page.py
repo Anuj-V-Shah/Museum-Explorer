@@ -9,21 +9,32 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from urllib.parse import urlencode
 
+from museum_info import MUSEUM_ADDRESS, MUSEUM_NAME
 from museum_style import THEMES
 
 
-MUSEUM_NAME = "The Met Fifth Avenue"
-MUSEUM_ADDRESS = "1000 Fifth Avenue, New York, NY 10028"
 MAP_COLORS = {
     "Light": {
         "water": "#dbe6dd", "land": "#eee8db", "park": "#c7d9bc", "road": "#d2c9b7",
-        "shore": "#b4c3b3", "wtc": "#28513f", "queens": "#586c38", "penn": "#826539",
+        "shore": "#b4c3b3", "walk": "#826539",
     },
     "Dark": {
         "water": "#19251e", "land": "#2b382e", "park": "#36513b", "road": "#435449",
-        "shore": "#4a5e50", "wtc": "#bfd8bf", "queens": "#d3dba6", "penn": "#e2c7a0",
+        "shore": "#4a5e50", "walk": "#e2c7a0",
     },
 }
+# Subway line colors from the MTA's published palette and GTFS feed.
+SUBWAY_COLORS = {
+    service: color
+    for services, color in (
+        ("A C E", "#0062CF"), ("B D F FX M", "#EB6800"), ("G", "#799534"),
+        ("J Z", "#8E5C33"), ("L S GS FS H", "#7C858C"), ("N Q R W", "#F6BC26"),
+        ("1 2 3", "#D82233"), ("4 5 6 6X", "#009952"), ("7 7X", "#9A38A1"),
+        ("SI", "#08179C"),
+    )
+    for service in services.split()
+}
+LIGHT_BADGE_COLORS = {"#EB6800", "#799534", "#7C858C", "#F6BC26", "#009952"}
 
 
 @dataclass(frozen=True)
@@ -34,6 +45,7 @@ class Route:
     mode: str
     summary: str
     steps: tuple[str, ...]
+    trains: tuple[str, ...] = ()
 
     @property
     def maps_url(self):
@@ -42,28 +54,29 @@ class Route:
         return f"https://www.google.com/maps/dir/?{query}"
 
 
-SUBWAY_ARRIVAL = "Walk west to Fifth Avenue, then south to the 82nd Street entrance."
 ROUTES = {
     "wtc": Route(
-        "World Trade Center", "World Trade Center", "World Trade Center subway station, Manhattan, NY",
-        "transit", "4 or 5 train",
-        ("Walk to Fulton St and take an uptown 4 or 5.",
-         "Get off at 86 St on Lexington Avenue.",
-         SUBWAY_ARRIVAL),
+        "World Trade Center", "World Trade Center", "World Trade Center subway station, New York, NY",
+        "transit", "4 or 5 train + walk",
+        ("Walk to Fulton St and take an uptown 4 or 5 to Grand Central–42 St.",
+         "Exit at East 42nd Street and walk west to Madison Avenue.",
+         "Turn south on Madison Avenue. The entrance is between 36th and 37th Streets."),
+        ("4", "5"),
     ),
     "queens": Route(
-        "Queens · Court Square", "Court Square, Queens", "Court Sq-23 St subway station, Queens, NY",
-        "transit", "E train → 6 train",
+        "Queens · Court Square", "Court Sq–23 St", "Court Sq-23 St subway station, Queens, NY",
+        "transit", "E to 6 train + walk",
         ("Take the Manhattan-bound E to Lexington Av/53 St.",
-         "Transfer at 51 St to an uptown 6 and ride to 86 St.",
-         SUBWAY_ARRIVAL),
+         "Follow signs to 51 St and take the downtown 6 to 33 St.",
+         "Walk west on East 33rd Street to Madison Avenue, then north to the museum."),
+        ("E", "6"),
     ),
     "penn": Route(
         "Penn Station", "Penn Station", "Penn Station, New York, NY",
-        "transit", "1 train → M86-SBS bus",
-        ("Take the uptown 1 from Penn Station at Seventh Avenue to 86 St.",
-         "At Broadway, take the eastbound M86-SBS to Fifth Avenue at East 84th St.",
-         "Walk south to the 82nd Street entrance."),
+        "walking", "Walk from Penn Station",
+        ("Exit onto Seventh Avenue and head to West 34th Street.",
+         "Walk east on 34th Street to Madison Avenue.",
+         "Turn north on Madison Avenue. The entrance is between 36th and 37th Streets."),
     ),
 }
 
@@ -71,7 +84,7 @@ ROUTES = {
 @lru_cache(maxsize=1)
 def load_map():
     # Shoreline and roads are cropped from NYC Open Data (borough boundaries and CSCL).
-    # Transit geometry is from the MTA static subway and Manhattan bus GTFS feeds.
+    # Subway paths use MTA static GTFS. The museum pin uses NYC Planning's address coordinates.
     with Path(__file__).with_name("museum_map.json").open(encoding="utf-8") as file:
         return json.load(file)
 
@@ -116,8 +129,12 @@ class DirectionsPage(ttk.Frame):
             self.route_buttons[key] = button
 
         ttk.Frame(sidebar, style="Rule.TFrame", height=1).grid(row=4, column=0, sticky="ew", pady=(6, 7))
-        self.summary = ttk.Label(sidebar, style="RouteHeading.Panel.TLabel")
-        self.summary.grid(row=5, column=0, sticky="w", pady=(0, 5))
+        summary = ttk.Frame(sidebar, style="EntryDesk.TFrame")
+        summary.grid(row=5, column=0, sticky="w", pady=(0, 7))
+        self.summary = ttk.Label(summary, style="RouteHeading.Panel.TLabel")
+        self.summary.pack(side="left")
+        self.train_badges = [ttk.Label(summary, style="Train.Panel.TLabel", anchor="center", width=2)
+                             for _ in range(max(len(route.trains) for route in ROUTES.values()))]
 
         steps = ttk.Frame(sidebar, style="EntryDesk.TFrame")
         steps.grid(row=6, column=0, sticky="new")
@@ -145,6 +162,7 @@ class DirectionsPage(ttk.Frame):
         style.configure("RouteHeading.Panel.TLabel", font=(sans, -16, "bold"))
         style.configure("Step.Panel.TLabel", font=(sans, -14))
         style.configure("StepNumber.Panel.TLabel", font=(sans, -14, "bold"))
+        style.configure("Train.Panel.TLabel", font=(sans, -13, "bold"), padding=(3, 2))
         style.configure("Route.TButton", anchor="w", padding=(10, 5), font=(sans, -14, "bold"))
 
     def set_theme(self, theme):
@@ -163,6 +181,13 @@ class DirectionsPage(ttk.Frame):
         self.route_key = key
         route = ROUTES[key]
         self.summary.configure(text=route.summary)
+        for badge in self.train_badges:
+            badge.pack_forget()
+        for badge, train in zip(self.train_badges, route.trains):
+            color = SUBWAY_COLORS[train]
+            ink = "#0b0d0c" if color in LIGHT_BADGE_COLORS else "white"
+            badge.configure(text=train, background=color, foreground=ink)
+            badge.pack(side="left", padx=(4, 0))
         for label, step in zip(self.steps, route.steps):
             label.configure(text=step)
         for option, button in self.route_buttons.items():
@@ -204,7 +229,8 @@ class RouteMap(tk.Canvas):
 
     def _resize_map(self, event):
         # Fit all starts and the museum even when the main window is at its minimum size.
-        view = (event.width / 2, event.height / 2, min(event.width / 7200, event.height / 9800))
+        scale = min(event.width / 6750, event.height / 6500)
+        view = (event.width / 2 + 275 * scale, event.height / 2 - 1650 * scale, scale)
         previous = self.view
         self.view = view
         if previous is None:
@@ -240,33 +266,32 @@ class RouteMap(tk.Canvas):
         self._draw_map_labels()
         ordered_keys = [key for key in ROUTES if key != self.selected] + [self.selected]
         routes = self.data["routes"]
-        for key in ordered_keys:
-            for mode, path in routes[key]:
-                self._draw_route(key, path, mode == "walk")
+        for key in ordered_keys[:-1]:
+            for service, points in routes[key]:
+                self._draw_route(key, service, points, 2, 0.4)
+        active_route = routes[self.selected]
+        for width, intensity in ((16, 0.14), (11, 0.27), (7, 0.45), (4, 1)):
+            for service, points in active_route:
+                self._draw_route(self.selected, service, points, width, intensity)
         for key in ordered_keys:
             route = ROUTES[key]
             x, y = self._point(routes[key][0][1][0])
-            self._draw_marker(x, y, self.map_colors[key], self.selected == key, key)
+            color = SUBWAY_COLORS[route.trains[0]] if route.trains else self.map_colors["walk"]
+            self._draw_marker(x, y, color, self.selected == key, key)
             offset_x, offset_y, anchor = {
                 "wtc": (12, 9, "nw"), "queens": (-12, 9, "ne"), "penn": (-12, -9, "se"),
             }[key]
             self._draw_label(x + offset_x, y + offset_y, route.map_label, anchor, key)
         x, y = self._point(self.data["museum"])
         self._draw_marker(x, y, self.colors["accent"], True)
-        self._draw_label(x + 13, y - 34, MUSEUM_NAME, "nw")
+        self._draw_label(x - 18, y + 3, MUSEUM_NAME, "ne", wrap=145)
 
-    def _draw_route(self, key, points, walking):
-        path = self._path(points)
-        active = key == self.selected
-        tags = ("overlay", key)
-        color = self.map_colors[key]
-        dash = (3, 4) if walking else ()
-        if active:
-            self.create_line(*path, fill=self.colors["surface"], width=6, dash=dash,
-                             capstyle="round", joinstyle="round", tags=tags)
-        self.create_line(*path, fill=color if active else self._blend_with_land(color, 0.55),
-                         width=3.5 if active else 2, dash=dash,
-                         capstyle="round", joinstyle="round", tags=tags)
+    def _draw_route(self, key, service, points, width, intensity):
+        walking = service == "walk"
+        color = self.map_colors["walk"] if walking else SUBWAY_COLORS[service]
+        self.create_line(*self._path(points), fill=self._blend_with_land(color, intensity),
+                         width=width * 0.75 if walking else width, dash=(3, 4) if walking else (),
+                         capstyle="round", joinstyle="round", tags=("overlay", key))
 
     def _blend_with_land(self, color, intensity):
         channels = zip(bytes.fromhex(self.map_colors["land"][1:]), bytes.fromhex(color[1:]))
@@ -280,9 +305,9 @@ class RouteMap(tk.Canvas):
         self.create_oval(x-radius, y-radius, x+radius, y+radius, fill=color if active else self.colors["surface"],
                          outline=color, width=2, tags=tags)
 
-    def _draw_label(self, x, y, text, anchor, key="overlay"):
+    def _draw_label(self, x, y, text, anchor, key="overlay", wrap=0):
         tags = ("overlay", key)
-        label = self.create_text(x, y, text=text, anchor=anchor, fill=self.colors["text"], tags=tags,
+        label = self.create_text(x, y, text=text, anchor=anchor, fill=self.colors["text"], tags=tags, width=wrap,
                                  font=(self.font_family, -13, "bold"))
         x1, y1, x2, y2 = self.bbox(label)
         background = self.create_rectangle(x1-4, y1-2, x2+4, y2+2, fill=self.colors["surface"],
@@ -291,9 +316,9 @@ class RouteMap(tk.Canvas):
 
     def _draw_map_labels(self):
         for label, location, angle in (
-            ("HUDSON RIVER", (-3100, -2150), 59), ("MANHATTAN", (-540, 1340), 0),
+            ("HUDSON RIVER", (-3180, 480), 59), ("MANHATTAN", (-540, 1340), 0),
             ("CENTRAL PARK", (235, -2920), 55), ("EAST RIVER", (710, 1940), 55),
-            ("QUEENS", (2770, -910), 0), ("BROOKLYN", (1620, 3880), 0),
+            ("QUEENS", (2400, -910), 0), ("BROOKLYN", (1620, 3880), 0),
         ):
             self.create_text(*self._point(location), text=label, angle=angle, fill=self.colors["muted"],
                              font=(self.font_family, -10, "bold"), tags="overlay")

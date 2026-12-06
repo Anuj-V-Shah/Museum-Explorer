@@ -5,19 +5,18 @@ from tkinter import font, ttk
 
 THEMES = {
     "Light": {
-        "background": "#f4f0e7", "surface": "#fffdf8", "text": "#202b24",
-        "muted": "#505e53", "border": "#cecbbf", "accent": "#28513f",
-        "hover": "#e5ebdf", "accent_hover": "#386a54", "accent_text": "#ffffff",
-        "error": "#983a26",
+        "background": "#ffffff", "surface": "#ffffff", "text": "#30262a",
+        "muted": "#65565c", "border": "#e5d6da", "accent": "#cc4050",
+        "hover": "#fbecef", "accent_hover": "#b72f40", "accent_text": "#ffffff",
+        "error": "#ad2639",
     },
     "Dark": {
-        "background": "#151e19", "surface": "#222e27", "text": "#f5efe3",
-        "muted": "#bbc9bf", "border": "#46584c", "accent": "#bfd8bf",
-        "hover": "#304438", "accent_hover": "#d2e7d1", "accent_text": "#15251c",
-        "error": "#ffa38d",
+        "background": "#171115", "surface": "#251a20", "text": "#fff7f8",
+        "muted": "#d0b8c0", "border": "#61434d", "accent": "#ff8997",
+        "hover": "#3b2730", "accent_hover": "#ffadb7", "accent_text": "#2b1018",
+        "error": "#ff9bab",
     },
 }
-HERO_BACKGROUND = "#233c31"
 
 
 class MuseumStyle:
@@ -27,8 +26,11 @@ class MuseumStyle:
         self.root = root
         self.style = ttk.Style(root)
         self.style.theme_use("clam")
-        sans = font.nametofont("TkDefaultFont").actual("family")
-        serif = "Georgia" if "Georgia" in font.families(root) else "TkHeadingFont"
+        available = set(font.families(root))
+        sans = next((name for name in ("Kievit", "Avenir Next", "Avenir") if name in available),
+                    font.nametofont("TkDefaultFont").actual("family"))
+        serif = next((name for name in ("Dante", "Palatino", "Georgia") if name in available),
+                     font.nametofont("TkTextFont").actual("family"))
         self.body_font = (sans, -16)
         self.label_font = (sans, -15, "bold")
         self.heading_font = (serif, -36)
@@ -44,7 +46,7 @@ class MuseumStyle:
 
         style.configure("TLabel", background=colors["background"], foreground=colors["text"],
                         font=self.body_font)
-        style.configure("Brand.TLabel", font=self.label_font)
+        style.configure("Brand.TLabel", font=(self.heading_font[0], -19))
         style.configure("Muted.TLabel", foreground=colors["muted"])
         style.configure("Section.TLabel", font=(self.heading_font[0], -29))
         style.configure("Panel.TLabel", background=colors["surface"])

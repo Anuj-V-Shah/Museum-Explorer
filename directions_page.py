@@ -15,12 +15,12 @@ from museum_style import THEMES
 
 MAP_COLORS = {
     "Light": {
-        "water": "#dbe6dd", "land": "#eee8db", "park": "#c7d9bc", "road": "#d2c9b7",
-        "shore": "#b4c3b3", "walk": "#826539",
+        "water": "#f3e8eb", "land": "#ffffff", "park": "#f6dce2", "road": "#e5d9dc",
+        "shore": "#d6b7bf", "walk": "#bc4052",
     },
     "Dark": {
-        "water": "#19251e", "land": "#2b382e", "park": "#36513b", "road": "#435449",
-        "shore": "#4a5e50", "walk": "#e2c7a0",
+        "water": "#21171d", "land": "#2b1d24", "park": "#57313c", "road": "#4b343d",
+        "shore": "#71505b", "walk": "#ff9aa7",
     },
 }
 # Subway line colors from the MTA's published palette and GTFS feed.

@@ -9,12 +9,12 @@ from museum_style import THEMES
 
 
 PLACEHOLDER_COLORS = (
-    "#b96b53", "#427b78", "#c6984d", "#776187", "#78894f",
-    "#a65f79", "#566e9a", "#a9845e",
+    "#cb5b69", "#a74759", "#e1848f", "#9c6070", "#d27c86",
+    "#b75263", "#e3a0a8", "#8d4355",
 )
 ROOM_COLORS = {
-    "Light": ("#ded7c8", "#f4ecdd", "#c2b7a3", "#3b483e", "#d1c5ae", "#fffaf0"),
-    "Dark": ("#1c2821", "#344239", "#27332a", "#101813", "#617263", "#a0a999"),
+    "Light": ("#faf4f5", "#ffffff", "#e8d7dc", "#f5edef", "#ddc3ca", "#ffffff"),
+    "Dark": ("#1c1519", "#2c1e25", "#120d10", "#1a1116", "#714955", "#3c2931"),
 }
 ITEM_ANGLE = 0.49
 FOCAL_RATIO = 0.70
@@ -33,8 +33,8 @@ class VisitorPage(ttk.Frame):
         navigation = ttk.Frame(self)
         navigation.grid(row=0, column=0, sticky="ew")
         ttk.Button(navigation, text="← End visit", command=end_visit).pack(side="left")
-        ttk.Label(navigation, text=f"Visitor · {name}", style="Muted.TLabel",
-                  wraplength=330).pack(side="right")
+        ttk.Label(navigation, text=f"Welcome to the Morgan, {name}. Enjoy your visit!",
+                  style="Muted.TLabel", wraplength=350).pack(side="right")
 
         toolbar = ttk.Frame(self)
         toolbar.grid(row=1, column=0, sticky="ew", pady=(14, 12))

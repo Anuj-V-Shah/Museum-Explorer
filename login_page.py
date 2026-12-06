@@ -10,12 +10,12 @@ from museum_info import MUSEUM_NAME
 
 
 STAGE_COLORS = {
-    "Light": ("#e9ede4", "#cbd6c7", "#aebfae", "#acb8a6", "#46594c"),
-    "Dark": ("#304039", "#202e28", "#44564a", "#18241d", "#c8d5c9"),
+    "Light": ("#ffffff", "#f9edf0", "#e1c5cb", "#c9a6af", "#76414b"),
+    "Dark": ("#39242d", "#1c1217", "#6d4852", "#0e090c", "#ffd0d9"),
 }
 PASS_COLORS = {
-    "Visitor": ("#f5e3c9", "#86421f"),
-    "Employee": ("#d7e5d7", "#265443"),
+    "Visitor": ("#ffe8eb", "#ae394b"),
+    "Employee": ("#f5d8de", "#a93046"),
 }
 MUSEUM_NAME_LINES = wrap(MUSEUM_NAME, width=17)
 MAX_HEADING_SIZE = 46
@@ -343,35 +343,35 @@ class BadgeCanvas(tk.Canvas):
                      ox + (start - 13 * swing) * scale, oy + 25 * scale,
                      hook_x + (bow - 29 * swing) * scale, hook_y - 50 * scale,
                      hook_x, hook_y - 2 * scale)
-            for dx, dy, weight, color in ((4, 6, 16, shadow), (0, 0, 14, "#243c33"),
-                                           (-1, 0, 1.5, "#577566")):
+            for dx, dy, weight, color in ((4, 6, 16, shadow), (0, 0, 14, "#69424d"),
+                                           (-1, 0, 1.5, "#a87884")):
                 shifted = [value + (dx if index % 2 == 0 else dy) * scale
                            for index, value in enumerate(strap)]
                 self.create_line(*shifted, fill=color, width=max(1, weight * scale), smooth=True,
                                  capstyle="round", splinesteps=14, tags="badge")
 
         plate(-115, 12, 115, 330, 15, shadow, offset=(9, 13))
-        plate(-115, 12, 115, 330, 15, "#e1e8de", border)
-        plate(-110, 17, 110, 325, 12, "#f1f3ed", "#ffffff")
-        plate(-102, 49, 102, 316, 6, "#fbf8f0", "#d4dacd")
+        plate(-115, 12, 115, 330, 15, "#f0e8ea", border)
+        plate(-110, 17, 110, 325, 12, "#faf8f8", "#ffffff")
+        plate(-102, 49, 102, 316, 6, "#ffffff", "#e5d6da")
         plate(-99, 272, 99, 313, 4, pass_color)
-        self.create_line(*points(-98, 269, 98, 269), fill="#deddd2", tags="badge")
+        self.create_line(*points(-98, 269, 98, 269), fill="#e7d8dc", tags="badge")
 
-        plate(-20, 26, 20, 36, 5, "#c1cbbf", "#a9b7a8")
-        plate(-9, -7, 9, 26, 5, "#aab4ac", "#6a7b70")
-        plate(-5, -5, 5, 22, 3, "#e6e9e1")
-        self.create_line(*points(-3, 18, -3, 27, 0, 31, 4, 27), fill="#596c60",
+        plate(-20, 26, 20, 36, 5, "#d6c9cd", "#ab929a")
+        plate(-9, -7, 9, 26, 5, "#b9a6ac", "#806a72")
+        plate(-5, -5, 5, 22, 3, "#ede6e8")
+        self.create_line(*points(-3, 18, -3, 27, 0, 31, 4, 27), fill="#806a72",
                          width=max(1, 2 * scale), smooth=True, tags="badge")
 
         self.create_line(*points(-77, 95, -77, 84, -73, 79, -68, 77,
                                  -63, 79, -59, 84, -59, 95, -77, 95),
                          fill=accent, width=max(1, 2 * scale), joinstyle="round", tags="badge")
         for index, line in enumerate(MUSEUM_NAME_LINES):
-            label(-48, 80 + index * 16, line.upper(), "#29372e", "brand", anchor="w")
-        self.create_line(*points(-79, 113, 79, 113), fill="#deddd2", tags="badge")
+            label(-48, 80 + index * 16, line.upper(), "#3c2a30", "brand", anchor="w")
+        self.create_line(*points(-79, 113, 79, 113), fill="#e7d8dc", tags="badge")
 
         text_height = self.fonts["name"].metrics("linespace") / scale * 0.94
         for index, line in enumerate(self.name_lines):
             y = 190 + (index - (len(self.name_lines) - 1) / 2) * text_height
-            label(0, y, line, accent if index or not self.name else "#27352b", "name")
+            label(0, y, line, accent if index or not self.name else "#3c2a30", "name")
         label(0, 292, f"{self.role.upper()} PASS", accent, "role")

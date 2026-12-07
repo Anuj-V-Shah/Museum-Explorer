@@ -1,6 +1,21 @@
 # Museum App
 
-A Python and Tkinter kiosk for exploring the Morgan Library & Museum collection, navigating its public floors, and finding transit from the museum.
+Museum App is a software engineering class project designed to help address visitor accessibility at the Morgan Library & Museum. It explores the possibilities of Python's Tkinter GUI through an interactive kiosk for browsing the collection, exploring public floors, and finding transit routes. Features include high-contrast display, Spanish interface text, and keyboard navigation for the floor tour.
+
+## Download the project
+
+Once the repository is public, you can download it in either of these ways:
+
+**Clone with Git:**
+
+```sh
+git clone https://github.com/Anuj-V-Shah/Museum_App.git
+cd Museum_App
+```
+
+**Download a ZIP:** Visit the [repository on GitHub](https://github.com/Anuj-V-Shah/Museum_App), select **Code → Download ZIP**, extract the ZIP, and open a terminal in the extracted folder.
+
+You may download and run the project for personal review and evaluation. Other copying, reuse, and redistribution require permission; see [LICENSE](LICENSE).
 
 ## Setup and run
 
@@ -13,7 +28,16 @@ python3 -m pip install -r requirements.txt
 python3 museum.py
 ```
 
-On Windows, activate the environment with `.venv\Scripts\activate` instead. The app runs as a desktop window; an internet connection is only needed when opening Google Maps.
+On Windows, run the following in PowerShell from the project folder:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python museum.py
+```
+
+The app runs as a desktop window; an internet connection is only needed when opening Google Maps.
 
 You can also run `museum_kiosk/museum_app.py` directly from your IDE.
 
@@ -40,3 +64,7 @@ The command prompts for a password and stores a salted password hash in `data/em
 - `museum_kiosk/` contains the app and its supporting modules; `museum_kiosk/pages/` contains the screens.
 - `data/` contains collection, employee, and map data.
 - `assets/` contains artwork and branding; `docs/` contains the museum floor plan.
+
+## Copyright
+
+Copyright © 2026 Anuj V. Shah. All rights reserved. See [LICENSE](LICENSE) for permissions and restrictions.

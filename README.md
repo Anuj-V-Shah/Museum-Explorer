@@ -4,13 +4,33 @@ Museum Explorer is a software engineering class project designed to help address
 
 ## Screenshots
 
+**Visitor login** — enter a name to create a visitor pass and explore the collection.
+
+![Visitor login screen with a personalized visitor pass](docs/screenshots/login.png)
+
+**Museum overview** — explore a 3D-style view of the museum campus.
+
+![Museum campus overview model](docs/screenshots/museum-overview.png)
+
+**Floor tour** — explore rooms on the museum's floors.
+
+![Floor tour showing the first floor and Belle da Costa Greene's Office](docs/screenshots/floor-tour.png)
+
+**Directions in English** — follow a route to a collection item.
+
+![English directions showing a route between museum floors](docs/screenshots/directions-english.png)
+
+**Directions in Spanish** — switch the interface language while navigating.
+
+![Spanish directions showing a route across the first floor](docs/screenshots/directions-spanish.png)
+
 **Closing screen** — the transition shown at the end of a visitor session.
 
 ![Museum Explorer closing screen](docs/screenshots/closing-screen.png)
 
 ## Download the project
 
-Once the repository is public, you can download it in either of these ways:
+Download the project in either of these ways:
 
 **Clone with Git:**
 

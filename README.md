@@ -16,6 +16,10 @@ Museum Explorer is a software engineering class project designed to help address
 
 ![Floor tour showing the first floor and Belle da Costa Greene's Office](docs/screenshots/floor-tour.png)
 
+**High-contrast floor tour** — explore the model with the high-contrast theme enabled.
+
+![High-contrast floor tour highlighting the Clare Eddy Thaw Gallery](docs/screenshots/floor-tour-high-contrast.png)
+
 **Directions in English** — follow a route to a collection item.
 
 ![English directions showing a route between museum floors](docs/screenshots/directions-english.png)

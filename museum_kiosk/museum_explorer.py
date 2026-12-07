@@ -1,4 +1,4 @@
-"""Main window and navigation for the museum collection directory."""
+"""Main window and navigation for Museum Explorer."""
 
 import csv
 import math
@@ -44,7 +44,7 @@ class MuseumApp:
         self.window_scale = 1.0
         self.theme = "Light"
 
-        root.title(f"{MUSEUM_NAME} | Collection Directory")
+        root.title(f"Museum Explorer | {MUSEUM_NAME}")
         root.geometry("1120x740")
         root.minsize(780, 580)
         self.styles = MuseumStyle(root)

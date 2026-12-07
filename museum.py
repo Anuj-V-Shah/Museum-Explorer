@@ -1,6 +1,6 @@
-"""Run the museum collection directory."""
+"""Run Museum Explorer."""
 
-from museum_kiosk.museum_app import main
+from museum_kiosk.museum_explorer import main
 
 
 if __name__ == "__main__":

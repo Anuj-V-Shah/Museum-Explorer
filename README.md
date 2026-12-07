@@ -2,6 +2,12 @@
 
 Museum Explorer is a software engineering class project designed to help address visitor accessibility at the Morgan Library & Museum. It explores the possibilities of Python's Tkinter GUI through an interactive kiosk for browsing the collection, exploring public floors, and finding transit routes. Features include high-contrast display, Spanish interface text, and keyboard navigation for the floor tour.
 
+## Screenshots
+
+**Closing screen** — the transition shown at the end of a visitor session.
+
+![Museum Explorer closing screen](docs/screenshots/closing-screen.png)
+
 ## Download the project
 
 Once the repository is public, you can download it in either of these ways:

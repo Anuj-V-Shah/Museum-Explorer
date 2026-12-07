@@ -2,11 +2,16 @@
 
 import csv
 import math
+import sys
 import tkinter as tk
 import time
 from datetime import datetime
 from pathlib import Path
 from tkinter import ttk
+
+if __package__ in (None, ""):
+    # Allow IDEs to run this file directly, regardless of the working directory.
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from PIL import Image, ImageTk
 
@@ -381,3 +386,13 @@ class MuseumApp:
             curtain.after(33, draw)
 
         draw()
+
+
+def main():
+    root = tk.Tk()
+    MuseumApp(root)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

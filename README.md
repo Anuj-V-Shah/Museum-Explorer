@@ -15,6 +15,8 @@ python3 museum.py
 
 On Windows, activate the environment with `.venv\Scripts\activate` instead. The app runs as a desktop window; an internet connection is only needed when opening Google Maps.
 
+You can also run `museum_kiosk/museum_app.py` directly from your IDE.
+
 ## Using the kiosk
 
 - Enter a name as a visitor to browse or search the collection. Select a starting location and use **Show directions** for a schematic route to an available item.

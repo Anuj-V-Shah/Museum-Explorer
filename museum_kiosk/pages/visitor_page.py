@@ -5,10 +5,10 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-from museum_collection import CATEGORIES
-from museum_routes import LOCATIONS, route_for
-from museum_style import THEMES
-from museum_i18n import TranslatedCanvas
+from museum_kiosk.museum_collection import CATEGORIES
+from museum_kiosk.museum_routes import LOCATIONS, route_for
+from museum_kiosk.museum_style import THEMES
+from museum_kiosk.museum_i18n import TranslatedCanvas
 
 
 PLACEHOLDER_COLORS = (

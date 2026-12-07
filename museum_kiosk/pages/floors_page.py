@@ -6,13 +6,13 @@ import tkinter as tk
 from dataclasses import dataclass
 from tkinter import ttk
 
-from museum_floors import (
+from museum_kiosk.museum_floors import (
     BUILDINGS, CENTRAL_PAVILION, EAST_WING, FLOORS, GLAZED_LINK, ROAD, SITE,
     WEST_WING, rectangle,
 )
-from museum_routes import FLOOR_CHANGE, route_for
-from museum_style import THEMES
-from museum_i18n import TranslatedCanvas
+from museum_kiosk.museum_routes import FLOOR_CHANGE, route_for
+from museum_kiosk.museum_style import THEMES
+from museum_kiosk.museum_i18n import TranslatedCanvas
 
 
 TIMELINE_GUTTER = 60

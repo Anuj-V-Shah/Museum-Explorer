@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from museum_floors import FLOORS
+from museum_kiosk.museum_floors import FLOORS
 
 
 COURT = "Gilbert Court"

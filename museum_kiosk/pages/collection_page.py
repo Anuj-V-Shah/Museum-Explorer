@@ -4,9 +4,9 @@ import csv
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from museum_collection import CATEGORIES, CollectionChangedError
-from museum_routes import ROOM_FLOORS
-from museum_style import THEMES
+from museum_kiosk.museum_collection import CATEGORIES, CollectionChangedError
+from museum_kiosk.museum_routes import ROOM_FLOORS
+from museum_kiosk.museum_style import THEMES
 
 
 class CollectionPage(ttk.Frame):

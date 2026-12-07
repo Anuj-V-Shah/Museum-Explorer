@@ -10,16 +10,16 @@ from tkinter import ttk
 
 from PIL import Image, ImageTk
 
-from collection_page import CollectionPage
-from directions_page import DirectionsPage
-from floors_page import FloorsPage
-from login_page import LoginPage
-from museum_collection import MuseumCollection
-from museum_employees import MuseumEmployees
-from museum_info import MUSEUM_NAME
-from museum_style import MuseumStyle, THEMES
-import museum_i18n
-from visitor_page import VisitorPage
+from museum_kiosk.pages.collection_page import CollectionPage
+from museum_kiosk.pages.directions_page import DirectionsPage
+from museum_kiosk.pages.floors_page import FloorsPage
+from museum_kiosk.pages.login_page import LoginPage
+from museum_kiosk.museum_collection import MuseumCollection
+from museum_kiosk.museum_employees import MuseumEmployees
+from museum_kiosk.museum_info import MUSEUM_NAME
+from museum_kiosk.museum_style import MuseumStyle, THEMES
+from museum_kiosk import museum_i18n
+from museum_kiosk.pages.visitor_page import VisitorPage
 
 
 
@@ -68,7 +68,7 @@ class MuseumApp:
                           borderwidth=0, takefocus=True, cursor="hand2")
         badge.grid(row=0, column=0, padx=(0, 10))
         self.home_badge = badge
-        logo_path = Path(__file__).with_name("assets") / "morgan-ampersand.png"
+        logo_path = Path(__file__).resolve().parent.parent / "assets" / "morgan-ampersand.png"
         self.logo_image = Image.open(logo_path)
         self._resize_logo()
         badge.bind("<Button-1>", lambda event: self._return_to_content())

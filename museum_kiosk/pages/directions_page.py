@@ -9,9 +9,9 @@ from pathlib import Path
 from tkinter import messagebox, ttk
 from urllib.parse import urlencode
 
-from museum_info import MUSEUM_ADDRESS, MUSEUM_NAME
-from museum_style import THEMES
-from museum_i18n import TranslatedCanvas
+from museum_kiosk.museum_info import MUSEUM_ADDRESS, MUSEUM_NAME
+from museum_kiosk.museum_style import THEMES
+from museum_kiosk.museum_i18n import TranslatedCanvas
 
 
 MAP_COLORS = {
@@ -87,7 +87,7 @@ ROUTES = {
 def load_map():
     # Shoreline and roads are cropped from NYC Open Data (borough boundaries and CSCL).
     # Subway paths use MTA static GTFS. The museum pin uses NYC Planning's address coordinates.
-    with Path(__file__).with_name("museum_map.json").open(encoding="utf-8") as file:
+    with (Path(__file__).resolve().parents[2] / "data" / "museum_map.json").open(encoding="utf-8") as file:
         return json.load(file)
 
 

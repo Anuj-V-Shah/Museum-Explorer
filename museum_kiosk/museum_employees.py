@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
-EMPLOYEE_FILE = Path(__file__).resolve().with_name("employees.csv")
+EMPLOYEE_FILE = Path(__file__).resolve().parent.parent / "data" / "employees.csv"
 EMPLOYEE_FIELDS = ("Name", "Salt", "PasswordHash")
 PASSWORD_ITERATIONS = 600_000
 

@@ -6,8 +6,8 @@ import tkinter as tk
 from textwrap import wrap
 from tkinter import font, ttk
 
-from museum_info import MUSEUM_NAME
-from museum_i18n import TranslatedCanvas, translate
+from museum_kiosk.museum_info import MUSEUM_NAME
+from museum_kiosk.museum_i18n import TranslatedCanvas, translate
 
 
 STAGE_COLORS = {

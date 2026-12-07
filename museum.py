@@ -2,7 +2,7 @@
 
 import tkinter as tk
 
-from museum_app import MuseumApp
+from museum_kiosk.museum_app import MuseumApp
 
 
 def main():

@@ -5,7 +5,7 @@ from pathlib import Path
 from stat import S_IMODE
 from tempfile import TemporaryDirectory
 
-MUSEUM_FILE = Path(__file__).resolve().with_name("museum.csv")
+MUSEUM_FILE = Path(__file__).resolve().parent.parent / "data" / "museum.csv"
 ITEM_FIELDS = ("Item", "Category", "Location", "Description", "OnView", "Source")
 CATEGORIES = (
     "Printed Books", "Literary & Historical Manuscripts", "Music", "Drawings",
@@ -85,7 +85,7 @@ class MuseumCollection:
             raise ValueError("Choose a category from the list.")
         if item["OnView"] not in ("Yes", "No"):
             raise ValueError("Choose whether the item is on view.")
-        from museum_routes import ROOM_FLOORS
+        from museum_kiosk.museum_routes import ROOM_FLOORS
         if item["Location"] not in ROOM_FLOORS:
             raise ValueError("Choose a documented public room for this item.")
         if not item["Source"].startswith(("https://", "http://")):

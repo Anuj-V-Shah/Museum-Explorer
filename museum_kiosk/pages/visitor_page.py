@@ -438,6 +438,7 @@ class GalleryCanvas(TranslatedCanvas):
         self.items = []
         self.image_originals = {}
         self.image_cache = {}
+        self.image_composites = {}
         self.draw_images = []
         self.drag_start = None
         self.dragged = False
@@ -656,7 +657,10 @@ class GalleryCanvas(TranslatedCanvas):
             filename = COLLECTION_IMAGES.get(item.get("Item", ""))
             corners = (project(-picture_half, -0.27), project(picture_half, -0.27),
                        project(picture_half, 0.266), project(-picture_half, 0.266))
-            photo = self._photo(filename, corners) if filename else None
+            if max(x for x, _ in corners) < 0 or min(x for x, _ in corners) > width:
+                continue
+            frame_size = (max(1, round(2 * picture_half * focal)), max(1, round(0.536 * height)))
+            photo = self._photo(filename, corners, frame_size) if filename else None
             if photo is not None:
                 image, x, y = photo
                 self.draw_images.append(image)
@@ -679,7 +683,7 @@ class GalleryCanvas(TranslatedCanvas):
         if self.focus_get() == self:
             self.create_rectangle(1, 1, width - 1, height - 1, outline=colors["accent"], width=2)
 
-    def _photo(self, filename, corners):
+    def _photo(self, filename, corners, frame_size):
         left = math.floor(min(x for x, _ in corners))
         top = math.floor(min(y for _, y in corners))
         right = math.ceil(max(x for x, _ in corners))
@@ -688,7 +692,7 @@ class GalleryCanvas(TranslatedCanvas):
         if width < 1 or height < 1:
             return None
         points = tuple((round(x - left, 1), round(y - top, 1)) for x, y in corners)
-        key = (filename, width, height, points)
+        key = (filename, width, height, points, frame_size)
         if key not in self.image_cache:
             try:
                 if filename not in self.image_originals:
@@ -696,16 +700,25 @@ class GalleryCanvas(TranslatedCanvas):
                         original = ImageOps.exif_transpose(image).convert("RGB")
                         original.thumbnail((1400, 1400), Image.Resampling.LANCZOS)
                         self.image_originals[filename] = original
-                # Fill the frame with a soft backdrop while keeping the complete artwork visible.
-                original = self.image_originals[filename]
-                image = ImageOps.fit(original, (width, height), Image.Resampling.LANCZOS)
-                image = image.filter(ImageFilter.GaussianBlur(max(3, width / 25)))
-                artwork = ImageOps.contain(original, (width, height), Image.Resampling.LANCZOS)
-                image.paste(artwork, ((width - artwork.width) // 2, (height - artwork.height) // 2))
-                target = ((0, 0), (width, 0), (width, height), (0, height))
+                # Prepare the artwork and backdrop only when the frame size changes.
+                # Animation frames can then reuse it for the perspective transform.
+                composite_key = (filename, frame_size)
+                if composite_key not in self.image_composites:
+                    original = self.image_originals[filename]
+                    image = ImageOps.fit(original, frame_size, Image.Resampling.LANCZOS)
+                    image = image.filter(ImageFilter.GaussianBlur(max(3, frame_size[0] / 25)))
+                    artwork = ImageOps.contain(original, frame_size, Image.Resampling.LANCZOS)
+                    image.paste(artwork, ((frame_size[0] - artwork.width) // 2,
+                                          (frame_size[1] - artwork.height) // 2))
+                    if len(self.image_composites) >= 32:
+                        self.image_composites.clear()
+                    self.image_composites[composite_key] = image.convert("RGBA")
+                image = self.image_composites[composite_key]
+                source_width, source_height = frame_size
+                target = ((0, 0), (source_width, 0), (source_width, source_height), (0, source_height))
                 coefficients = self._perspective_coefficients(points, target)
-                image = image.convert("RGBA").transform((width, height), Image.Transform.PERSPECTIVE,
-                                                         coefficients, Image.Resampling.BICUBIC)
+                image = image.transform((width, height), Image.Transform.PERSPECTIVE,
+                                        coefficients, Image.Resampling.BILINEAR)
                 if len(self.image_cache) >= 80:
                     self.image_cache.clear()
                 self.image_cache[key] = ImageTk.PhotoImage(image, master=self)

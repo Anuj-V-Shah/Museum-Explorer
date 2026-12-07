@@ -4,6 +4,7 @@ import tkinter as tk
 
 language = "en"
 SPANISH = {
+    "Image unavailable": "Imagen no disponible",
     "Exit museum": "Salir del museo",
     "Transit": "Transporte", "Destination from the Morgan": "Destino desde el Morgan",
     "Walk + 4 or 5 train": "Caminar y tren 4 o 5",

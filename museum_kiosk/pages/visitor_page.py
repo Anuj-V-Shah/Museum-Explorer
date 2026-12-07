@@ -3,7 +3,10 @@
 import csv
 import math
 import tkinter as tk
+from pathlib import Path
 from tkinter import ttk
+
+from PIL import Image, ImageOps, ImageTk
 
 from museum_kiosk.museum_collection import CATEGORIES
 from museum_kiosk.museum_routes import LOCATIONS, route_for
@@ -15,6 +18,14 @@ PLACEHOLDER_COLORS = (
     "#b51224", "#8e1220", "#d23c4b", "#6c1720", "#c82638",
     "#a21c2a", "#e06470", "#791420",
 )
+COLLECTION_IMAGES = {
+    "Madonna of the Magnificat": "madonna-magnificat.jpg",
+    "Portrait of a Man with a Pink": "portrait-man-pink.jpg",
+    "Madonna and Saints Adoring the Christ Child": "perugino-madonna.jpg",
+    "St. John the Baptist": "st-john-baptist.jpg",
+    "Lindau Gospels": "lindau-gospels.jpg",
+}
+IMAGE_DIR = Path(__file__).resolve().parents[2] / "assets" / "collection"
 ROOM_COLORS = {
     "Light": ("#f4f4f4", "#ffffff", "#dedede", "#eeeeee", "#c9c9c9", "#ffffff"),
     "Dark": ("#171717", "#292929", "#101010", "#1d1d1d", "#666666", "#363636"),
@@ -253,7 +264,7 @@ class VisitorPage(ttk.Frame):
         else:
             for arrow in self.arrows:
                 arrow.place_forget()
-        self.gallery.show(len(self.items), index, empty_message)
+        self.gallery.show(self.items, index, empty_message)
 
     def _show_item(self, index):
         item = self.items[index] if self.items else {}
@@ -421,6 +432,10 @@ class GalleryCanvas(TranslatedCanvas):
         self.active_index = None
         self.empty_message = ""
         self.frame_slots = {}
+        self.items = []
+        self.image_originals = {}
+        self.image_cache = {}
+        self.draw_images = []
         self.drag_start = None
         self.dragged = False
         self.animation = None
@@ -449,14 +464,15 @@ class GalleryCanvas(TranslatedCanvas):
         self.theme = theme
         self._draw()
 
-    def show(self, count, index, empty_message):
+    def show(self, items, index, empty_message):
         self._cancel_motion()
         self.drag_start = None
-        self.count = count
+        self.items = items
+        self.count = len(items)
         self.position = self.target = index
         self.active_index = None
         self.empty_message = empty_message
-        self.configure(cursor="hand2" if count > 1 else "", takefocus=count > 1)
+        self.configure(cursor="hand2" if self.count > 1 else "", takefocus=self.count > 1)
         self._update_item()
         self._draw()
 
@@ -567,6 +583,7 @@ class GalleryCanvas(TranslatedCanvas):
 
     def _draw(self, event=None):
         self.delete("all")
+        self.draw_images = []
         self.frame_slots.clear()
         width, height = self.winfo_width(), self.winfo_height()
         if width < 2 or height < 2:
@@ -628,11 +645,44 @@ class GalleryCanvas(TranslatedCanvas):
                 palette_index = len(PLACEHOLDER_COLORS) // 2
             panel(-picture_half - 0.009, -0.279, picture_half + 0.022, 0.305, shadow)
             frame = panel(-picture_half - 0.013, -0.296, picture_half + 0.013, 0.292, mat, trim)
-            panel(-picture_half, -0.27, picture_half, 0.266, PLACEHOLDER_COLORS[palette_index])
+            placeholder = panel(-picture_half, -0.27, picture_half, 0.266, PLACEHOLDER_COLORS[palette_index])
             self.frame_slots[frame] = slot
+            self.frame_slots[placeholder] = slot
+
+            filename = COLLECTION_IMAGES.get(self.items[index].get("Item", ""))
+            if filename:
+                left, top = project(-picture_half, -0.27)
+                right, bottom = project(picture_half, 0.266)
+                image = self._photo(filename, abs(right - left), abs(bottom - top))
+                if image is not None:
+                    self.draw_images.append(image)
+                    picture = self.create_image((left + right) / 2, (top + bottom) / 2, image=image)
+                    self.frame_slots[picture] = slot
+                elif slot == center_slot:
+                    self.create_text(center_x, center_y, text="Image unavailable", fill="white", font=self.body_font)
+            elif slot == center_slot:
+                self.create_text(center_x, center_y, text="Image unavailable", fill="white", font=self.body_font)
 
         if self.count > 1:
             self.create_text(width / 2, height - 18, text="Swipe to browse",
                              fill=colors["muted"], font=self.body_font)
         if self.focus_get() == self:
             self.create_rectangle(1, 1, width - 1, height - 1, outline=colors["accent"], width=2)
+
+    def _photo(self, filename, width, height):
+        width, height = max(1, round(width / 8) * 8), max(1, round(height / 8) * 8)
+        key = (filename, width, height)
+        if key not in self.image_cache:
+            try:
+                if filename not in self.image_originals:
+                    with Image.open(IMAGE_DIR / filename) as image:
+                        original = ImageOps.exif_transpose(image).convert("RGB")
+                        original.thumbnail((1400, 1400), Image.Resampling.LANCZOS)
+                        self.image_originals[filename] = original
+                image = ImageOps.contain(self.image_originals[filename], (width, height), Image.Resampling.LANCZOS)
+                if len(self.image_cache) >= 80:
+                    self.image_cache.clear()
+                self.image_cache[key] = ImageTk.PhotoImage(image, master=self)
+            except (OSError, ValueError):
+                return None
+        return self.image_cache[key]

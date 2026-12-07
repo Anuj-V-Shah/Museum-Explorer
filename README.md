@@ -74,6 +74,7 @@ You can also run `museum_kiosk/museum_explorer.py` directly from your IDE.
 ## Using the kiosk
 
 - Enter a name as a visitor to browse or search the collection. Select a starting location and use **Show directions** for a schematic route to an available item.
+- Some collection records have artwork images; records without a verified image show an unavailable placeholder. See [image credits](assets/collection/README.md).
 - Open **Floors** to explore the campus and its rooms. Scroll, use the arrow keys, or use the timeline. After five seconds of inactivity the tour moves automatically.
 - Open **Transit** for routes from the Morgan to selected destinations. **High contrast** changes the display theme, and **Español** switches supported interface text to Spanish. Collection records and some filters remain in English.
 - **Exit museum** ends the visitor session, plays the closing animation, and returns the kiosk to its entry screen.

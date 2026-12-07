@@ -8,6 +8,10 @@ Museum Explorer is a software engineering class project designed to help address
 
 ![Visitor login screen with a personalized visitor pass](docs/screenshots/login.png)
 
+**Collection explorer** — browse artwork, search by name, and get directions to an item.
+
+![Collection explorer displaying artwork and visitor directions](docs/screenshots/collection-explore.png)
+
 **Museum overview** — explore a 3D-style view of the museum campus.
 
 ![Museum campus overview model](docs/screenshots/museum-overview.png)

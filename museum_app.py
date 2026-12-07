@@ -1,7 +1,9 @@
 """Main window and navigation for the museum collection directory."""
 
 import csv
+import math
 import tkinter as tk
+import time
 from datetime import datetime
 from pathlib import Path
 from tkinter import ttk
@@ -15,7 +17,8 @@ from login_page import LoginPage
 from museum_collection import MuseumCollection
 from museum_employees import MuseumEmployees
 from museum_info import MUSEUM_NAME
-from museum_style import MuseumStyle
+from museum_style import MuseumStyle, THEMES
+import museum_i18n
 from visitor_page import VisitorPage
 
 
@@ -29,9 +32,11 @@ class MuseumApp:
         self.employees = employees if employees is not None else MuseumEmployees()
         self.login_page = None
         self.visitor_page = None
+        self.collection_page = None
         self.guide_page = None
         self.guide_previous_focus = None
         self.compact_header = False
+        self.window_scale = 1.0
         self.theme = "Light"
 
         root.title(f"{MUSEUM_NAME} | Collection Directory")
@@ -39,6 +44,7 @@ class MuseumApp:
         root.minsize(780, 580)
         self.styles = MuseumStyle(root)
 
+        museum_i18n.language = "en"
         self._build_header()
         self.content = ttk.Frame(root, padding=(38, 26, 38, 34))
         self.content.pack(fill="both", expand=True)
@@ -46,22 +52,25 @@ class MuseumApp:
         self.apply_theme()
         self.update_clock()
         self.show_home()
+        root.bind("<Configure>", self._resize_window)
+        self._refresh_translations()
 
     def _build_header(self):
         root = self.root
         header = ttk.Frame(root, padding=(38, 17))
         header.pack(fill="x")
         header.columnconfigure((0, 2), weight=1, uniform="header_sides")
+        self.header = header
 
         brand_group = ttk.Frame(header)
         brand_group.grid(row=0, column=0, sticky="w")
         badge = tk.Canvas(brand_group, width=38, height=38, highlightthickness=0,
                           borderwidth=0, takefocus=True, cursor="hand2")
         badge.grid(row=0, column=0, padx=(0, 10))
+        self.home_badge = badge
         logo_path = Path(__file__).with_name("assets") / "morgan-ampersand.png"
-        logo = Image.open(logo_path).resize((38, 38), Image.Resampling.LANCZOS)
-        self.home_logo = ImageTk.PhotoImage(logo, master=badge)
-        badge.create_image(0, 0, anchor="nw", image=self.home_logo)
+        self.logo_image = Image.open(logo_path)
+        self._resize_logo()
         badge.bind("<Button-1>", lambda event: self._return_to_content())
         badge.bind("<Return>", lambda event: self._return_to_content())
         badge.bind("<space>", lambda event: self._return_to_content())
@@ -71,31 +80,72 @@ class MuseumApp:
 
         menu = ttk.Frame(header)
         menu.grid(row=0, column=1)
-        self.floors_button = ttk.Button(menu, text="Floors", command=self.show_floors, padding=(8, 6))
-        self.floors_button.pack(side="left", padx=(0, 5))
-        self.directions_button = ttk.Button(menu, text="Directions", command=self.show_directions,
-                                            padding=(8, 6))
-        self.directions_button.pack(side="left", padx=(0, 5))
-        self.theme_button = ttk.Button(menu, command=self.toggle_theme, padding=(8, 6))
-        self.theme_button.pack(side="left")
+        self.menu = menu
+        self.floors_button = ttk.Button(menu, text="Floors", command=self.show_floors, style="Header.TButton")
+        self.floors_button.pack(side="left", padx=(0, 12))
+        self.directions_button = ttk.Button(menu, text="Transit", command=self.show_directions,
+                                            style="Header.TButton")
+        self.directions_button.pack(side="left", padx=(0, 12))
+        self.theme_button = ttk.Button(menu, command=self.toggle_theme, style="Header.TButton")
+        self.theme_button.pack(side="left", padx=(0, 12))
+        self.language_button = ttk.Button(menu, text="Español", style="Header.TButton",
+                                          command=self.toggle_language)
+        self.language_button.pack(side="left")
 
         clock = ttk.Frame(header)
+        self.clock = clock
         clock.grid(row=0, column=2, sticky="e")
-        self.date = ttk.Label(clock, style="Muted.TLabel")
+        self.exit_button = ttk.Button(header, text="Exit museum", style="Exit.TButton",
+                                      command=self.end_visit)
+        self.date = ttk.Label(clock, style="ClockDate.TLabel")
         self.date.pack(anchor="e")
-        self.time = ttk.Label(clock, style="Brand.TLabel")
+        self.time = ttk.Label(clock, style="ClockTime.TLabel")
         self.time.pack(anchor="e")
         header.bind("<Configure>", self._fit_header)
         ttk.Frame(root, height=1, style="Rule.TFrame").pack(fill="x")
 
     def _fit_header(self, event):
-        compact = event.width < 1040
+        compact = event.width < 1250 * self.window_scale
         if compact != self.compact_header:
             self.compact_header = compact
-            event.widget.configure(padding=(24 if compact else 38, 17))
             self.brand.configure(text="The Morgan\nLibrary & Museum" if compact else MUSEUM_NAME)
             self._update_theme_button()
             self._show_date(datetime.now())
+        self.header.configure(padding=(self.styles.px(24 if compact else 38), self.styles.px(17)))
+
+    def _resize_logo(self):
+        size = self.styles.px(38)
+        logo = self.logo_image.resize((size, size), Image.Resampling.LANCZOS)
+        self.home_logo = ImageTk.PhotoImage(logo, master=self.home_badge)
+        self.home_badge.configure(width=size, height=size)
+        self.home_badge.delete("all")
+        self.home_badge.create_image(0, 0, anchor="nw", image=self.home_logo)
+
+    def _resize_window(self, event):
+        if event.widget is not self.root:
+            return
+        scale = min(event.width / 1120, event.height / 740)
+        scale = max(0.8, min(1.4, round(scale * 20) / 20))
+        if scale == self.window_scale:
+            return
+        self.window_scale = scale
+        self.styles.set_scale(scale)
+        self.apply_theme()
+        self._resize_logo()
+        self.content.configure(padding=(self.styles.px(38), self.styles.px(26),
+                                        self.styles.px(38), self.styles.px(34)))
+        self.header.configure(padding=(self.styles.px(24 if self.compact_header else 38),
+                                       self.styles.px(17)))
+        for button in (self.floors_button, self.directions_button, self.theme_button):
+            button.pack_configure(padx=(0, self.styles.px(12)))
+        if self.visitor_page is not None:
+            self.visitor_page.set_scale(self.styles)
+        if self.login_page is not None:
+            self.login_page.set_scale(self.styles)
+        if self.collection_page is not None:
+            self.collection_page.set_scale(self.styles)
+        if self.guide_page is not None:
+            self.guide_page.set_scale(self.styles)
 
     def apply_theme(self):
         self.styles.apply(self.theme)
@@ -104,8 +154,30 @@ class MuseumApp:
             self.login_page.set_theme(self.theme)
         if self.visitor_page is not None:
             self.visitor_page.set_theme(self.theme)
+        if self.collection_page is not None:
+            self.collection_page.set_theme(self.theme)
         if self.guide_page is not None:
             self.guide_page.set_theme(self.theme)
+
+    def _refresh_translations(self):
+        museum_i18n.translate_tree(self.root)
+        self.root.after(200, self._refresh_translations)
+
+    def toggle_language(self):
+        museum_i18n.language = "es" if museum_i18n.language == "en" else "en"
+        self.language_button.configure(text="English" if museum_i18n.language == "es" else "Español")
+        self._show_date(datetime.now())
+        museum_i18n.translate_tree(self.root)
+        if self.login_page is not None:
+            self.login_page.status.set(museum_i18n.translate(self.login_page.status.get()))
+            self.login_page.badge._draw_stage()
+            self.login_page.badge._draw_badge()
+        if self.visitor_page is not None:
+            self.visitor_page.gallery._draw()
+        if isinstance(self.guide_page, FloorsPage):
+            self.guide_page.model._draw()
+        elif isinstance(self.guide_page, DirectionsPage):
+            self.guide_page.map._draw_overlay()
 
     def toggle_theme(self):
         self.theme = "Dark" if self.theme == "Light" else "Light"
@@ -125,37 +197,61 @@ class MuseumApp:
         self.root.after(1000, self.update_clock)
 
     def _show_date(self, now):
-        month = now.strftime("%b" if self.compact_header else "%A, %B")
-        self.date.configure(text=f"{month} {now.day}, {now.year}")
+        if museum_i18n.language == "es":
+            months = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+            days = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+            month = months[now.month - 1]
+            date = f"{now.day} {month[:3] if self.compact_header else 'de ' + month} {now.year}"
+            if not self.compact_header:
+                date = f"{days[now.weekday()]}, {now.day} de {month} de {now.year}"
+        else:
+            month = now.strftime("%b" if self.compact_header else "%A, %B")
+            date = f"{month} {now.day}, {now.year}"
+        self.date.configure(text=date)
 
     def clear_page(self):
         for widget in self.content.winfo_children():
             widget.destroy()
         self.login_page = None
         self.visitor_page = None
+        self.collection_page = None
 
     def show_directions(self):
         self._show_guide(DirectionsPage, self.directions_button, DirectionsPage.focus_route)
 
     def show_floors(self):
         self._show_guide(FloorsPage, self.floors_button, FloorsPage.focus_model)
+        self.guide_page.clear_route()
+
+    def show_item_route(self, start, item):
+        self._show_guide(FloorsPage, self.floors_button, FloorsPage.focus_model)
+        self.guide_page.set_route(start, item)
 
     def _show_guide(self, page_type, button, focus):
         if not isinstance(self.guide_page, page_type):
             if self.guide_page is None:
-                self.guide_previous_focus = self.root.focus_get() or button
+                focused = self.root.focus_get()
+                self.guide_previous_focus = focused if focused not in (
+                    self.floors_button, self.directions_button, self.theme_button, self.language_button,
+                ) else None
                 self.content.pack_forget()
             else:
                 self.guide_page.destroy()
             self.guide_page = page_type(self.root, self.styles, self.theme, self.close_guide)
             self.guide_page.pack(fill="both", expand=True)
+            self.guide_page.set_scale(self.styles)
         focus(self.guide_page)
 
     def close_guide(self):
         self.guide_page.destroy()
         self.guide_page = None
         self.content.pack(fill="both", expand=True)
-        self.guide_previous_focus.focus_set()
+        target = self.guide_previous_focus
+        if target is None or not target.winfo_exists():
+            target = (self.visitor_page.entry if self.visitor_page is not None else
+                      self.collection_page.filter_entry if self.collection_page is not None else
+                      self.login_page.name_entry)
+        target.focus_set()
         self.guide_previous_focus = None
 
     def _return_to_content(self):
@@ -163,11 +259,14 @@ class MuseumApp:
             self.close_guide()
 
     def show_home(self, role="Visitor"):
+        self.exit_button.grid_remove()
+        self.clock.grid()
         self.clear_page()
         self.login_page = LoginPage(
             self.content, self.styles, self.theme, self.show_search, self.sign_in_employee, role
         )
         self.login_page.pack(fill="both", expand=True)
+        self.login_page.set_scale(self.styles)
 
     def sign_in_employee(self, name, password):
         try:
@@ -179,14 +278,106 @@ class MuseumApp:
         self.show_collection(employee)
 
     def show_collection(self, name):
+        self.clock.grid_remove()
+        self.exit_button.grid_remove()
         self.clear_page()
         ttk.Button(self.content, text="← Sign out", command=lambda: self.show_home("Employee")).pack(anchor="w")
-        page = CollectionPage(self.content, self.collection, name, self.styles.body_font)
-        page.pack(fill="both", expand=True, pady=(12, 0))
+        self.collection_page = CollectionPage(
+            self.content, self.collection, name, self.styles.body_font, self.theme
+        )
+        self.collection_page.pack(fill="both", expand=True, pady=(12, 0))
+        self.collection_page.set_scale(self.styles)
 
     def show_search(self, name):
+        self.clock.grid_remove()
+        self.exit_button.grid(row=0, column=2, sticky="e")
         self.clear_page()
         self.visitor_page = VisitorPage(
-            self.content, self.collection, name, self.styles, self.theme, self.show_home
+            self.content, self.collection, name, self.styles, self.theme, self.end_visit,
+            self.show_item_route,
         )
         self.visitor_page.pack(fill="both", expand=True)
+        self.visitor_page.set_scale(self.styles)
+
+    def end_visit(self):
+        """Play a short interlude before the next visitor uses the kiosk."""
+        if self.guide_page is not None:
+            self.close_guide()
+        self.exit_button.grid_remove()
+        self.clear_page()
+        colors = THEMES[self.theme]
+        background = colors["background"]
+        curtain = tk.Canvas(self.root, background=background, highlightthickness=0, takefocus=True)
+        curtain.place(x=0, y=0, relwidth=1, relheight=1)
+        tk.Misc.tkraise(curtain)
+        curtain.focus_set()
+        curtain.bind("<Key>", lambda event: "break")
+        started = time.monotonic()
+        duration = 4.5
+        rgb = tuple(int(background[index:index + 2], 16) for index in (1, 3, 5))
+
+        def ease(value):
+            value = max(0.0, min(1.0, value))
+            return value * value * (3 - 2 * value)
+
+        def fade(color, opacity):
+            target = tuple(int(color[index:index + 2], 16) for index in (1, 3, 5))
+            return "#{:02x}{:02x}{:02x}".format(
+                *(round(bg + (fg - bg) * opacity) for bg, fg in zip(rgb, target)))
+
+        def draw():
+            if not curtain.winfo_exists():
+                return
+            elapsed = time.monotonic() - started
+            if elapsed >= duration:
+                curtain.destroy()
+                self.show_home()
+                return
+            width, height = curtain.winfo_width(), curtain.winfo_height()
+            cx, cy = width / 2, height * 0.43
+            unit = min(width, height)
+            entrance = ease(elapsed / 1.1)
+            exit_fade = ease((duration - elapsed) / 0.65)
+            opacity = entrance * exit_fade
+            curtain.delete("all")
+
+            # Fine lines and turning arcs recall the detailed animated mark in the reference.
+            radius = min(unit * 0.25, 180)
+            line_color = fade(colors["text"], 0.18 * opacity)
+            accent_color = fade(colors["accent"], 0.7 * opacity)
+            for index in range(3):
+                r = radius * (0.78 + index * 0.15)
+                sweep = (135 + index * 22) * entrance
+                start = (elapsed * (14 if index % 2 == 0 else -10) + index * 95) % 360
+                curtain.create_arc(cx-r, cy-r, cx+r, cy+r, start=start, extent=sweep,
+                                   style="arc", outline=accent_color if index == 1 else line_color,
+                                   width=2 if index == 1 else 1)
+            for index in range(24):
+                angle = 2 * math.pi * index / 24 + elapsed * 0.025
+                inner = radius * 1.13
+                outer = inner + (9 if index % 3 == 0 else 4) * entrance
+                curtain.create_line(cx + math.cos(angle) * inner, cy + math.sin(angle) * inner,
+                                    cx + math.cos(angle) * outer, cy + math.sin(angle) * outer,
+                                    fill=line_color)
+
+            size = max(72, min(118, round(unit * 0.16)))
+            size = max(1, round(size * (0.88 + 0.12 * entrance)))
+            logo = self.logo_image.resize((size, size), Image.Resampling.LANCZOS)
+            curtain.logo = ImageTk.PhotoImage(
+                Image.blend(Image.new("RGB", (size, size), rgb), logo, opacity), master=curtain)
+            curtain.create_image(cx, cy, image=curtain.logo)
+
+            text_opacity = ease((elapsed - 0.65) / 0.75) * exit_fade
+            text_y = cy + radius * 1.3 + 30
+            curtain.create_text(cx, text_y, text=museum_i18n.translate("Continue exploring"), fill=fade(colors["text"], text_opacity),
+                                font=(self.styles.heading_font[0], -self.styles.px(32)))
+            curtain.create_text(cx, text_y + self.styles.px(37), text="THE MORGAN LIBRARY & MUSEUM",
+                                fill=fade(colors["muted"], text_opacity),
+                                font=(self.styles.body_font[0], -self.styles.px(11), "bold"))
+            line_width = min(width * 0.24, 175) * ease((elapsed - 0.3) / 1.0)
+            y = min(height - 38, text_y + self.styles.px(70))
+            curtain.create_line(cx - line_width, y, cx + line_width, y,
+                                fill=fade(colors["accent"], 0.65 * opacity), width=1)
+            curtain.after(33, draw)
+
+        draw()

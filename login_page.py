@@ -7,15 +7,16 @@ from textwrap import wrap
 from tkinter import font, ttk
 
 from museum_info import MUSEUM_NAME
+from museum_i18n import TranslatedCanvas, translate
 
 
 STAGE_COLORS = {
-    "Light": ("#ffffff", "#f9edf0", "#e1c5cb", "#c9a6af", "#76414b"),
-    "Dark": ("#39242d", "#1c1217", "#6d4852", "#0e090c", "#ffd0d9"),
+    "Light": ("#ffffff", "#f2f2f2", "#d2d2d2", "#aaaaaa", "#292929"),
+    "Dark": ("#292929", "#161616", "#666666", "#090909", "#eeeeee"),
 }
 PASS_COLORS = {
-    "Visitor": ("#ffe8eb", "#ae394b"),
-    "Employee": ("#f5d8de", "#a93046"),
+    "Visitor": ("#f6e5e7", "#b51224"),
+    "Employee": ("#eeeeee", "#8f0e1c"),
 }
 MUSEUM_NAME_LINES = wrap(MUSEUM_NAME, width=17)
 MAX_HEADING_SIZE = 46
@@ -32,12 +33,14 @@ class LoginPage(ttk.Frame):
         self.name = tk.StringVar(self)
         self.password = tk.StringVar(self)
         self.status = tk.StringVar(self)
+        self.display_scale = styles.scale
 
         self.columnconfigure(0, weight=5, uniform="entry")
         self.columnconfigure(1, weight=6, uniform="entry")
         self.rowconfigure(0, weight=1)
 
         panel = ttk.Frame(self, style="EntryDesk.TFrame", padding=(32, 16))
+        self.panel = panel
         panel.grid(row=0, column=0, sticky="nsew")
         panel.columnconfigure(0, weight=1)
         panel.rowconfigure(0, weight=1)
@@ -90,10 +93,25 @@ class LoginPage(ttk.Frame):
         self.select_role(role)
 
     def _fit_heading(self, event):
-        size = max(1, min(MAX_HEADING_SIZE, (event.width - 4) * MAX_HEADING_SIZE // self.heading_width))
+        self._fit_heading_width(event.width)
+
+    def _fit_heading_width(self, width):
+        maximum = round(MAX_HEADING_SIZE * self.display_scale)
+        size = max(1, min(maximum, (width - 4) * maximum // self.heading_width))
         if self.welcome_font.cget("size") != -size:
             self.welcome_font.configure(size=-size)
             self.heading.configure(font=self.welcome_font)
+
+    def set_scale(self, styles):
+        self.display_scale = styles.scale
+        self.panel.configure(padding=(styles.px(32), styles.px(16)))
+        self.name_entry.configure(font=styles.body_font)
+        self.password_entry.configure(font=styles.body_font)
+        self.instructions.configure(wraplength=styles.px(255))
+        for name, base_size in (("name", 38), ("brand", 12), ("role", 11), ("hint", 13)):
+            self.badge.fonts[name].configure(size=-styles.px(base_size))
+        self.badge._draw_stage()
+        self._fit_heading_width(self.heading.master.winfo_width())
 
     def select_role(self, role):
         if self.role == role:
@@ -133,7 +151,7 @@ class LoginPage(ttk.Frame):
         name = self.name.get().strip()
         password = self.password.get()
         if not name:
-            self.status.set("Enter your name to make your pass.")
+            self.status.set(translate("Enter your name to make your pass."))
             self.name_entry.focus_set()
         elif self.role == "Visitor":
             self.visit(name)
@@ -141,7 +159,7 @@ class LoginPage(ttk.Frame):
             if event is not None and event.widget is self.name_entry:
                 self.password_entry.focus_set()
                 return "break"
-            self.status.set("Enter your employee password.")
+            self.status.set(translate("Enter your employee password."))
             self.password_entry.focus_set()
         else:
             error = self.sign_in(name, password)
@@ -152,7 +170,7 @@ class LoginPage(ttk.Frame):
         return "break"
 
 
-class BadgeCanvas(tk.Canvas):
+class BadgeCanvas(TranslatedCanvas):
     """Draw a lanyard and move the pass as a spring-loaded pendulum."""
 
     def __init__(self, parent, theme, styles):
@@ -343,35 +361,35 @@ class BadgeCanvas(tk.Canvas):
                      ox + (start - 13 * swing) * scale, oy + 25 * scale,
                      hook_x + (bow - 29 * swing) * scale, hook_y - 50 * scale,
                      hook_x, hook_y - 2 * scale)
-            for dx, dy, weight, color in ((4, 6, 16, shadow), (0, 0, 14, "#69424d"),
-                                           (-1, 0, 1.5, "#a87884")):
+            for dx, dy, weight, color in ((4, 6, 16, shadow), (0, 0, 14, "#444444"),
+                                           (-1, 0, 1.5, "#999999")):
                 shifted = [value + (dx if index % 2 == 0 else dy) * scale
                            for index, value in enumerate(strap)]
                 self.create_line(*shifted, fill=color, width=max(1, weight * scale), smooth=True,
                                  capstyle="round", splinesteps=14, tags="badge")
 
         plate(-115, 12, 115, 330, 15, shadow, offset=(9, 13))
-        plate(-115, 12, 115, 330, 15, "#f0e8ea", border)
-        plate(-110, 17, 110, 325, 12, "#faf8f8", "#ffffff")
-        plate(-102, 49, 102, 316, 6, "#ffffff", "#e5d6da")
+        plate(-115, 12, 115, 330, 15, "#ededed", border)
+        plate(-110, 17, 110, 325, 12, "#f8f8f8", "#ffffff")
+        plate(-102, 49, 102, 316, 6, "#ffffff", "#d6d6d6")
         plate(-99, 272, 99, 313, 4, pass_color)
-        self.create_line(*points(-98, 269, 98, 269), fill="#e7d8dc", tags="badge")
+        self.create_line(*points(-98, 269, 98, 269), fill="#dedede", tags="badge")
 
-        plate(-20, 26, 20, 36, 5, "#d6c9cd", "#ab929a")
-        plate(-9, -7, 9, 26, 5, "#b9a6ac", "#806a72")
-        plate(-5, -5, 5, 22, 3, "#ede6e8")
-        self.create_line(*points(-3, 18, -3, 27, 0, 31, 4, 27), fill="#806a72",
+        plate(-20, 26, 20, 36, 5, "#cccccc", "#999999")
+        plate(-9, -7, 9, 26, 5, "#aaaaaa", "#777777")
+        plate(-5, -5, 5, 22, 3, "#e9e9e9")
+        self.create_line(*points(-3, 18, -3, 27, 0, 31, 4, 27), fill="#777777",
                          width=max(1, 2 * scale), smooth=True, tags="badge")
 
         self.create_line(*points(-77, 95, -77, 84, -73, 79, -68, 77,
                                  -63, 79, -59, 84, -59, 95, -77, 95),
                          fill=accent, width=max(1, 2 * scale), joinstyle="round", tags="badge")
         for index, line in enumerate(MUSEUM_NAME_LINES):
-            label(-48, 80 + index * 16, line.upper(), "#3c2a30", "brand", anchor="w")
-        self.create_line(*points(-79, 113, 79, 113), fill="#e7d8dc", tags="badge")
+            label(-48, 80 + index * 16, line.upper(), "#222222", "brand", anchor="w")
+        self.create_line(*points(-79, 113, 79, 113), fill="#dedede", tags="badge")
 
         text_height = self.fonts["name"].metrics("linespace") / scale * 0.94
         for index, line in enumerate(self.name_lines):
             y = 190 + (index - (len(self.name_lines) - 1) / 2) * text_height
-            label(0, y, line, accent if index or not self.name else "#3c2a30", "name")
+            label(0, y, line, accent if index or not self.name else "#222222", "name")
         label(0, 292, f"{self.role.upper()} PASS", accent, "role")

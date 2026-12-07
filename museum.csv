@@ -1,41 +1,30 @@
-Item,Location,Description
-Painting,Floor 1 Room 101,An artwork made with pigment on a surface. Look for the way color and brushstrokes draw your eye across the image.
-Sculpture,Floor 2 Room 205,A three-dimensional artwork. Notice how its outline and the shadows it casts change with your viewpoint.
-Ancient Coins,Floor 1 Room 103,Coins from the ancient world. Their stamped designs can reveal what a community valued and who held power.
-Old Manuscripts,Floor 3 Room 301,Handwritten documents that preserve the work of earlier scribes. Notice how the writing and layout guide the reader across the page.
-Oil Portrait,Floor 1 Room 101,A portrait painted with pigments mixed in oil. Oil paint can be blended slowly to build soft transitions of light and shadow.
-Watercolor Landscape,Floor 1 Room 101,A landscape painted with water-based pigments. Thin washes can let the paper show through and give the scene a sense of light.
-Still Life Painting,Floor 1 Room 101,A painting of arranged objects. Look for how the artist uses spacing and light to make familiar forms stand out.
-Woodblock Print,Floor 1 Room 101,An image printed from a carved wooden block. The raised areas hold the ink that transfers to paper.
-Fossil Ammonite,Floor 1 Room 102,The fossil of an extinct marine animal related to squid and octopuses. Its coiled shell was divided into chambers.
-Trilobite Fossil,Floor 1 Room 102,The fossil of an extinct marine arthropod. Its protective outer shell was divided lengthwise into three lobes.
-Petrified Wood,Floor 1 Room 102,Fossil wood that turned to stone as minerals filled or replaced its tissues. The original grain can remain visible.
-Quartz Geode,Floor 1 Room 102,A rock with a hollow interior lined with quartz crystals. The crystals grew inward from the cavity walls.
-Roman Denarius,Floor 1 Room 103,A silver coin used in ancient Rome. Denarii often carried portraits and symbols that circulated with the money itself.
-Greek Silver Drachma,Floor 1 Room 103,A silver coin used in the ancient Greek world. Coin designs could identify the city or authority that issued them.
-Byzantine Gold Coin,Floor 1 Room 103,A gold coin from the Byzantine Empire. Portraits and religious symbols were common on Byzantine gold coinage.
-Medieval Silver Penny,Floor 1 Room 103,A silver coin of a type widely used in medieval Europe. Its stamped design can offer clues to where and under whom it was made.
-Greek Terracotta Vase,Floor 2 Room 201,A vessel made from fired clay. Greek potters shaped vases for uses such as storing oil or serving wine.
-Roman Glass Bottle,Floor 2 Room 201,A glass vessel from the Roman world. Small bottles of this kind could hold oils or perfumes.
-Egyptian Faience Beads,Floor 2 Room 201,"Beads made from faience, a silica-rich material with a glassy surface. Ancient Egyptian artisans often made it in blues and greens."
-Mesopotamian Clay Tablet,Floor 2 Room 201,A clay writing surface from ancient Mesopotamia. Scribes pressed wedge-shaped signs into damp clay to record information.
-Porcelain Teapot,Floor 2 Room 203,"A vessel for brewing and pouring tea. Porcelain is fired at high temperatures to create a hard, often translucent ceramic."
-Ceramic Tile Panel,Floor 2 Room 203,A decorative surface made from fired clay tiles. Individual tiles can be arranged to form repeating patterns or a larger image.
-Woven Tapestry,Floor 2 Room 203,A textile whose design is woven into the fabric. Colored threads pass across lengthwise threads to build up the image.
-Embroidered Silk Robe,Floor 2 Room 203,A silk garment decorated with stitches. The embroidery adds pattern and texture to the surface of the woven cloth.
-Marble Bust,Floor 2 Room 205,A sculpture of a person's head and upper body carved from marble. Light and shadow help bring out the facial features.
-Bronze Figurine,Floor 2 Room 205,"A small sculpture made of bronze, an alloy usually made from copper and tin. Bronze can be cast to capture fine details."
-Carved Wooden Mask,Floor 2 Room 205,A mask shaped by carving wood. Look for how the openings and raised features create expression through light and shadow.
-Limestone Relief,Floor 2 Room 205,A design carved into a limestone surface. Light catches the carved edges and makes the forms easier to see.
-Illuminated Book of Hours,Floor 3 Room 301,A book of prayers for different times of day. Its painted decorations are known as illumination.
-Handwritten Herbal,Floor 3 Room 900,A handwritten guide to plants. Herbals recorded how people identified plants and used them in remedies or daily life.
-Medieval Choir Book,Floor 3 Room 301,A book of music for singers in medieval worship. Choir books often used large lettering and notation so several people could share a page.
-Early Printed Atlas,Floor 3 Room 301,A bound collection of printed maps. Atlases show how mapmakers represented places and organized geographic knowledge.
-Brass Telescope,Floor 3 Room 302,An optical instrument with a brass body. It gathers light to make distant objects appear larger and easier to see.
-Pocket Sundial,Floor 3 Room 302,"A portable dial that uses a shadow to show local solar time. As the sun appears to move, the shadow crosses the marked scale."
-Astrolabe,Floor 3 Room 302,An instrument that uses the positions of the sun and stars to solve problems such as finding the time of day.
-Marine Chronometer,Floor 3 Room 302,A precision clock designed for use at sea. Navigators compared its time with local solar time to determine longitude.
-Daguerreotype Portrait,Floor 3 Room 304,"An early photographic portrait made directly on a polished, silver-coated plate. Each plate holds a unique image."
-Box Camera,Floor 3 Room 304,A camera built around a simple light-tight box. Many box cameras made everyday snapshots easier to take.
-Glass Plate Negative,Floor 3 Room 304,A photographic negative on a glass plate. Photographers could use it to make several prints of the same image.
-Early Film Projector,Floor 3 Room 304,"A machine that shines light through successive frames of film. Seen in rapid sequence, the projected pictures appear to move."
+Item,Category,Location,Description,OnView,Source
+Kneeling Female Donor with Her Patron St. Anne,Paintings & Art Objects,Pierpont Morgan’s Study,Hans Memling panel displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Kneeling Male Donor with His Patron St. William of Maleval,Paintings & Art Objects,Pierpont Morgan’s Study,Hans Memling panel displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Madonna of the Magnificat,Paintings & Art Objects,Pierpont Morgan’s Study,Painting after Sandro Botticelli displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Portrait of a Knight of Malta,Paintings & Art Objects,Pierpont Morgan’s Study,Painting by Macrino d’Alba displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Virgin and Child with Saints Dominic and Barbara,Paintings & Art Objects,Pierpont Morgan’s Study,Painting by Francesco Francia displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Bust of the Christ Child,Paintings & Art Objects,Pierpont Morgan’s Study,Marble sculpture by Antonio Rossellino displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+St. John the Baptist,Paintings & Art Objects,Pierpont Morgan’s Study,Marble sculpture attributed to Rustici displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Madonna and Saints Adoring the Christ Child,Paintings & Art Objects,Pierpont Morgan’s Study,Painting by Perugino displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Portrait of a Man with a Pink,Paintings & Art Objects,Pierpont Morgan’s Study,Hans Memling panel displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/sites/default/files/pdf/WestRoomGuide.pdf
+Ars moriendi blockbook,Printed Books,Clare Eddy Thaw Gallery,Illustrated blockbook featured in Graphic Devotions.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+Maple Leaf Rag sheet music,Music,Engelhard Gallery,Scott Joplin sheet music featured in Ragtime: Cakewalk in Pianoland.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+St. Jerome Reading in an Italian Landscape,Prints,Morgan Stanley Gallery West,Rembrandt etching featured in Rembrandt’s Lions.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+The Faun,Paintings & Art Objects,Morgan Stanley Gallery East,Marble sculpture by Johan Tobias Sergel featured in Fantasy and Reality.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+Sol LeWitt’s Wall Drawing 552D,Drawings,Gilbert Court,Wall drawing displayed in Gilbert Court.,Yes,https://www.themorgan.org/exhibitions/sol-lewitt
+A Christmas Carol manuscript,Literary & Historical Manuscripts,Pierpont Morgan’s Study,Charles Dickens’s handwritten manuscript displayed in Pierpont Morgan’s Study.,Yes,https://www.themorgan.org/programs/winter-family-fair
+Rembrandt’s Lions: Art and Exile in the Dutch Republic,New Exhibitions,Morgan Stanley Gallery West,"New at the Morgan. Explore drawings, etchings, and paintings about migration and exile in Rembrandt’s world.",Yes,https://www.themorgan.org/exhibitions/rembrandts-lions
+Fantasy and Reality: The Art of Johan Tobias Sergel,New Exhibitions,Morgan Stanley Gallery East,New at the Morgan. Explore drawings and sculpture by Johan Tobias Sergel.,Yes,https://www.themorgan.org/exhibitions/johan-tobias-sergel
+Graphic Devotions: Late Medieval European Blockbooks,New Exhibitions,Clare Eddy Thaw Gallery,New at the Morgan. Explore illustrated blockbooks printed from woodcuts.,Yes,https://www.themorgan.org/exhibitions/blockbooks
+Ragtime: Cakewalk in Pianoland,New Exhibitions,Engelhard Gallery,New at the Morgan. Explore the music and cultural legacy of ragtime.,Yes,https://www.themorgan.org/exhibitions/ragtime
+Sketching among the Ruins,Exhibitions,Lower Gallery,Exhibition of artists’ views of ancient ruins.,Yes,https://www.themorgan.org/sites/default/files/pdf/report_to_donorsFY2024.pdf
+"Come Together: 3,000 Years of Stories and Storytelling",Exhibitions,Engelhard Gallery,Exhibition exploring stories and storytelling across the Morgan’s collections.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+Hujar:Contact,Exhibitions,Engelhard Gallery,Exhibition of Peter Hujar’s contact sheets and photography.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+Caravaggio’s Boy with a Basket of Fruit in Focus,Exhibitions,Clare Eddy Thaw Gallery,Exhibition centered on Caravaggio’s Boy with a Basket of Fruit.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+Giovanni Bellini’s Pietà Restored,Exhibitions,Pierpont Morgan’s Study,Exhibition centered on Giovanni Bellini’s restored Pietà.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+Friends Who Came to See Me: Drawings from John Ashbery’s Collection,Exhibitions,Clare Eddy Thaw Gallery,Exhibition of drawings from poet John Ashbery’s collection.,Yes,https://alreznick.com/morgan/wp-content/uploads/2025/11/The-Morgan_2026_ExhibitionSchedule.pdf
+Study for the Dead Christ,Drawings,Clare Eddy Thaw Gallery,"Anthony van Dyck drawing featured in Power and Grace: Drawings by Rubens, Van Dyck, and Jordaens.",Yes,https://www.themorgan.org/exhibitions/power-and-grace
+Lindau Gospels,Bindings,Clare Eddy Thaw Gallery,Treasure binding featured in Magnificent Gems: Medieval Treasure Bindings.,Yes,https://www.themorgan.org/sites/default/files/pdf/report_to_donors18.pdf
+Berthold Sacramentary,Medieval & Renaissance Manuscripts,Clare Eddy Thaw Gallery,Illuminated manuscript featured in Magnificent Gems: Medieval Treasure Bindings.,Yes,https://www.themorgan.org/sites/default/files/pdf/report_to_donors18.pdf
+Henry David Thoreau journal notebook,Literary & Historical Manuscripts,Morgan Stanley Gallery West,Henry David Thoreau notebook featured in This Ever New Self: Thoreau and His Journal.,Yes,https://www.themorgan.org/sites/default/files/pdf/report_to_donors18.pdf

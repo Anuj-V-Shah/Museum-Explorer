@@ -5,54 +5,92 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
+from museum_collection import CATEGORIES
+from museum_routes import LOCATIONS, route_for
 from museum_style import THEMES
+from museum_i18n import TranslatedCanvas
 
 
 PLACEHOLDER_COLORS = (
-    "#cb5b69", "#a74759", "#e1848f", "#9c6070", "#d27c86",
-    "#b75263", "#e3a0a8", "#8d4355",
+    "#b51224", "#8e1220", "#d23c4b", "#6c1720", "#c82638",
+    "#a21c2a", "#e06470", "#791420",
 )
 ROOM_COLORS = {
-    "Light": ("#faf4f5", "#ffffff", "#e8d7dc", "#f5edef", "#ddc3ca", "#ffffff"),
-    "Dark": ("#1c1519", "#2c1e25", "#120d10", "#1a1116", "#714955", "#3c2931"),
+    "Light": ("#f4f4f4", "#ffffff", "#dedede", "#eeeeee", "#c9c9c9", "#ffffff"),
+    "Dark": ("#171717", "#292929", "#101010", "#1d1d1d", "#666666", "#363636"),
 }
 ITEM_ANGLE = 0.49
 FOCAL_RATIO = 0.70
+LOCATION_GROUPS = {
+    floor: tuple(location for location in LOCATIONS if location.endswith(f" · {floor}"))
+    for floor in ("Floor 2", "Floor 1", "Lower Level")
+}
 
 
 class VisitorPage(ttk.Frame):
     """Display the current item and let visitors jump to an item by name."""
 
-    def __init__(self, parent, collection, name, styles, theme, end_visit):
+    def __init__(self, parent, collection, name, styles, theme, end_visit, show_route=None):
         super().__init__(parent)
         self.collection = collection
+        self.show_route = show_route
+        self.styles = styles
         self.items = []
+        self.all_items = []
+        self.search_text = tk.StringVar(self)
+        self.suggestion_items = []
+        self._filling_search = False
+        self.category_text = tk.StringVar(self, value="All categories")
+        self.here_text = tk.StringVar(self, value="Gilbert Court · Floor 1")
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
 
         navigation = ttk.Frame(self)
         navigation.grid(row=0, column=0, sticky="ew")
-        ttk.Button(navigation, text="← End visit", command=end_visit).pack(side="left")
-        ttk.Label(navigation, text=f"Welcome to the Morgan, {name}. Enjoy your visit!",
-                  style="Muted.TLabel", wraplength=350).pack(side="right")
+        self.welcome = ttk.Label(navigation, text=f"Welcome to the Morgan, {name}. Enjoy your visit!",
+                                 style="Muted.TLabel", wraplength=350)
+        self.welcome.pack(side="right")
 
         toolbar = ttk.Frame(self)
+        self.toolbar = toolbar
         toolbar.grid(row=1, column=0, sticky="ew", pady=(14, 12))
-        toolbar.columnconfigure(1, weight=1)
-        ttk.Label(toolbar, text="Collection", style="Section.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(toolbar, text="Item name").grid(row=0, column=2, padx=(16, 8))
-        self.entry = ttk.Entry(toolbar, font=styles.body_font, width=19)
+        toolbar.columnconfigure(3, weight=1)
+        self.collection_heading = ttk.Label(toolbar, text="Collection", style="Section.TLabel")
+        self.collection_heading.grid(row=0, column=0, sticky="w")
+        self.category_box = ttk.Combobox(toolbar, textvariable=self.category_text, state="readonly",
+                                         style="Browse.TCombobox", font=styles.body_font, width=35)
+        self.category_box.grid(row=0, column=1, sticky="ew", padx=(18, 20))
+        self.category_box.bind("<<ComboboxSelected>>", self._filter_category)
+        self.item_label = ttk.Label(toolbar, text="Item name")
+        self.item_label.grid(row=0, column=2, padx=(16, 8))
+        self.entry = ttk.Entry(toolbar, textvariable=self.search_text, font=styles.body_font, width=19)
         self.entry.grid(row=0, column=3, sticky="ew", padx=(0, 8))
         self.entry.bind("<Return>", self._search)
-        ttk.Button(toolbar, text="Search", style="Primary.TButton", command=self._search).grid(row=0, column=4)
+        self.entry.bind("<Down>", self._focus_suggestions)
+        self.entry.bind("<Tab>", self._complete_suggestion)
+        self.entry.bind("<Escape>", self._hide_suggestions)
+        self.search_text.trace_add("write", self._suggest)
+        self.search_button = ttk.Button(toolbar, text="Search", style="Primary.TButton",
+                                        command=self._search)
+        self.search_button.grid(row=0, column=4)
+        self.suggestions = tk.Listbox(toolbar, height=5, font=styles.body_font,
+                                      exportselection=False, activestyle="none", takefocus=True)
+        self.suggestions.grid(row=1, column=3, columnspan=2, sticky="ew", pady=(4, 0))
+        self.suggestions.grid_remove()
+        self.suggestions.bind("<ButtonRelease-1>", self._choose_suggestion)
+        self.suggestions.bind("<Return>", self._choose_suggestion)
+        self.suggestions.bind("<Escape>", self._hide_suggestions)
         self.search_message = ttk.Label(toolbar, style="Muted.TLabel", wraplength=450)
-        self.search_message.grid(row=1, column=0, columnspan=5, sticky="e", pady=(6, 0))
+        self.search_message.grid(row=2, column=0, columnspan=5, sticky="e", pady=(6, 0))
         self.search_message.grid_remove()
+        self.toolbar_compact = False
+        toolbar.bind("<Configure>", self._fit_toolbar)
 
         self.gallery = GalleryCanvas(self, theme, styles, self._show_item)
         self.gallery.grid(row=2, column=0, sticky="nsew")
 
         caption = ttk.Frame(self, style="EntryDesk.TFrame", padding=(18, 10))
+        self.caption = caption
         caption.grid(row=3, column=0, sticky="ew")
         caption.columnconfigure(0, weight=1)
         self.title = ttk.Label(caption, style="Panel.TLabel", font=(styles.heading_font[0], -27))
@@ -61,74 +99,308 @@ class VisitorPage(ttk.Frame):
         self.location.grid(row=1, column=0, sticky="w")
         self.description = ttk.Label(caption, style="Panel.TLabel", justify="left")
         self.description.grid(row=2, column=0, columnspan=2, sticky="nw", pady=(6, 0))
-        caption.rowconfigure(2, minsize=46)
+        route_bar = ttk.Frame(caption, style="EntryDesk.TFrame")
+        self.route_bar = route_bar
+        route_bar.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(12, 0))
+        route_bar.columnconfigure(1, weight=1)
+        ttk.Label(route_bar, text="You are here", style="Field.Panel.TLabel").grid(
+            row=0, column=0, sticky="w", padx=(0, 12))
+        self.start_label = ttk.Label(route_bar, style="Panel.TLabel")
+        self.start_label.grid(row=0, column=1, sticky="w")
+        self.change_button = ttk.Button(route_bar, text="Change location",
+                                        command=self._toggle_start_picker)
+        self.change_button.grid(row=0, column=2, padx=(12, 0))
+        self.route_button = ttk.Button(route_bar, text="Show directions", style="Primary.TButton",
+                                       command=self._open_route)
+        self.route_button.grid(row=0, column=3, sticky="e", padx=(12, 0))
+        self.location_picker = ttk.Frame(route_bar, style="EntryDesk.TFrame")
+        self.location_picker.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(12, 0))
+        self.location_picker.grid_remove()
+        self.location_picker.columnconfigure(0, weight=1)
+        ttk.Label(self.location_picker, text="1. Select a floor", style="Field.Panel.TLabel").grid(
+            row=0, column=0, sticky="w")
+        floor_bar = ttk.Frame(self.location_picker, style="EntryDesk.TFrame")
+        floor_bar.grid(row=1, column=0, sticky="w", pady=(4, 10))
+        self.floor_buttons = {}
+        for floor in LOCATION_GROUPS:
+            button = ttk.Button(floor_bar, text=floor, style="Start.TButton",
+                                command=lambda selected=floor: self.set_start(LOCATION_GROUPS[selected][1]))
+            button.pack(side="left", padx=(0, 6))
+            self.floor_buttons[floor] = button
+        ttk.Label(self.location_picker, text="2. Select an area", style="Field.Panel.TLabel").grid(
+            row=2, column=0, sticky="w")
+        self.area_text = tk.StringVar(self)
+        self.area_box = ttk.Combobox(self.location_picker, textvariable=self.area_text,
+                                     state="readonly", style="Browse.TCombobox",
+                                     font=styles.body_font, width=30)
+        self.area_box.grid(row=3, column=0, sticky="ew", pady=(4, 0))
+        self.area_box.bind("<<ComboboxSelected>>", self._select_area)
+        self.active_start_floor = None
+        self.route_label = ttk.Label(caption, style="Panel.TLabel", justify="left")
+        self.route_label.grid(row=4, column=0, columnspan=2, sticky="w", pady=(7, 0))
+        self.route_label.grid_remove()
         caption.bind("<Configure>", self._fit_caption)
+        route_bar.bind("<Configure>", self._fit_route_bar)
+        self.route_compact = False
 
-        controls = ttk.Frame(caption, style="EntryDesk.TFrame")
-        controls.grid(row=0, column=1, rowspan=2, padx=(12, 0), sticky="ne")
-        self.hint = ttk.Label(controls, text="Drag or scroll to browse", style="Intro.Panel.TLabel")
-        self.hint.pack(side="left", padx=(0, 12))
         self.arrows = []
         for direction, label in ((-1, "←"), (1, "→")):
-            button = ttk.Button(controls, text=label, command=lambda step=direction: self.gallery.step(step))
-            button.pack(side="left", padx=(4, 0))
+            button = ttk.Button(self.gallery, text=label, style="GalleryArrow.TButton",
+                                command=lambda step=direction: self.gallery.step(step))
             button.bind("<Left>", lambda event: self.gallery.step(-1))
             button.bind("<Right>", lambda event: self.gallery.step(1))
             self.arrows.append(button)
+        self.set_start(self.here_text.get())
 
         try:
-            self.items = collection.read_items()
+            self.all_items = collection.read_items()
+            self.items = self.all_items
         except (OSError, UnicodeError, csv.Error):
             self._reset_gallery(empty_message="Could not read museum.csv.")
         else:
+            present = {item["Category"] for item in self.all_items}
+            self.category_box.configure(values=("All categories", *(category for category in CATEGORIES
+                                                                      if category in present)))
             self._reset_gallery()
+        self.set_theme(theme)
         self.entry.focus_set()
 
     def set_theme(self, theme):
         self.gallery.set_theme(theme)
+        colors = THEMES[theme]
+        self.suggestions.configure(background=colors["surface"], foreground=colors["text"],
+                                   selectbackground=colors["accent"],
+                                   selectforeground=colors["accent_text"],
+                                   highlightbackground=colors["border"],
+                                   highlightcolor=colors["accent"], relief="flat")
+
+    def set_scale(self, styles):
+        px = styles.px
+        self.category_box.configure(font=styles.body_font)
+        self.area_box.configure(font=styles.body_font)
+        self.entry.configure(font=styles.body_font)
+        self.suggestions.configure(font=styles.body_font)
+        self.gallery.body_font = styles.body_font
+        self.gallery._draw()
+        self.title.configure(font=(styles.heading_font[0], -px(27)))
+        self.caption.configure(padding=(px(18), px(10)))
+        self.toolbar.grid_configure(pady=(px(14), px(12)))
+        self.welcome.configure(wraplength=px(350))
+        self._fit_toolbar_width(self.toolbar.winfo_width())
+        self._fit_route_bar_width(self.route_bar.winfo_width())
 
     def _fit_caption(self, event):
-        self.title.configure(wraplength=max(1, event.width - 335))
+        self.title.configure(wraplength=max(1, event.width - 36))
         self.description.configure(wraplength=max(1, event.width - 36))
+        self.route_label.configure(wraplength=max(1, event.width - 36))
+
+    def _fit_toolbar(self, event):
+        self._fit_toolbar_width(event.width)
+
+    def _fit_toolbar_width(self, width):
+        compact = width < 1010 * self.styles.scale
+        if compact == self.toolbar_compact:
+            return
+        suggestions_visible = bool(self.suggestions.winfo_manager())
+        message_visible = bool(self.search_message.winfo_manager())
+        self.toolbar_compact = compact
+        self.toolbar.columnconfigure(1, weight=1 if compact else 0)
+        self.toolbar.columnconfigure(3, weight=0 if compact else 1)
+        if compact:
+            self.category_box.grid_configure(row=0, column=1, columnspan=2, padx=(18, 0))
+            self.item_label.grid_configure(row=1, column=0, padx=(0, 8), pady=(8, 0))
+            self.entry.grid_configure(row=1, column=1, columnspan=2, padx=(0, 8), pady=(8, 0))
+            self.search_button.grid_configure(row=1, column=3, pady=(8, 0))
+            self.suggestions.grid_configure(row=2, column=1, columnspan=3)
+            self.search_message.grid_configure(row=3, column=0, columnspan=4)
+        else:
+            self.category_box.grid_configure(row=0, column=1, columnspan=1, padx=(18, 20))
+            self.item_label.grid_configure(row=0, column=2, padx=(16, 8), pady=0)
+            self.entry.grid_configure(row=0, column=3, columnspan=1, padx=(0, 8), pady=0)
+            self.search_button.grid_configure(row=0, column=4, pady=0)
+            self.suggestions.grid_configure(row=1, column=3, columnspan=2)
+            self.search_message.grid_configure(row=2, column=0, columnspan=5)
+        if not suggestions_visible:
+            self.suggestions.grid_remove()
+        if not message_visible:
+            self.search_message.grid_remove()
+
+    def _fit_route_bar(self, event):
+        self._fit_route_bar_width(event.width)
+
+    def _fit_route_bar_width(self, width):
+        compact = width < 650 * self.styles.scale
+        if compact == self.route_compact:
+            return
+        picker_visible = bool(self.location_picker.winfo_manager())
+        self.route_compact = compact
+        if compact:
+            self.change_button.grid_configure(row=1, column=0, columnspan=2, sticky="w", padx=0, pady=(6, 0))
+            self.route_button.grid_configure(row=1, column=3, sticky="e", pady=(6, 0))
+            self.location_picker.grid_configure(row=2)
+        else:
+            self.change_button.grid_configure(row=0, column=2, columnspan=1, sticky="", padx=(12, 0), pady=0)
+            self.route_button.grid_configure(row=0, column=3, sticky="e", pady=0)
+            self.location_picker.grid_configure(row=1)
+        if not picker_visible:
+            self.location_picker.grid_remove()
 
     def _reset_gallery(self, index=0, empty_message="The collection is empty."):
         multiple = len(self.items) > 1
-        for arrow in self.arrows:
-            arrow.state(["!disabled"] if multiple else ["disabled"])
         if multiple:
-            self.hint.configure(text="Drag or scroll to browse")
+            self.arrows[0].place(relx=0.02, rely=0.5, anchor="w")
+            self.arrows[1].place(relx=0.98, rely=0.5, anchor="e")
         else:
-            self.hint.configure(text="")
+            for arrow in self.arrows:
+                arrow.place_forget()
         self.gallery.show(len(self.items), index, empty_message)
 
     def _show_item(self, index):
         item = self.items[index] if self.items else {}
         self.title.configure(text=item.get("Item", ""))
-        self.location.configure(text=item.get("Location", ""))
+        if item.get("OnView") == "Yes":
+            self.location.configure(text=f"On view in {item.get('Location', '')}")
+        else:
+            self.location.configure(text=f"Location: {item.get('Location', '')}")
         self.description.configure(text=item.get("Description", ""))
+        self._update_directions()
+
+    def _update_directions(self, event=None):
+        item = self.items[self.gallery.active_index] if self.items and self.gallery.active_index is not None else {}
+        route = route_for(self.here_text.get(), item) if item else None
+        if item and route is None:
+            self.route_label.configure(text="Directions unavailable for this item")
+            self.route_label.grid()
+        else:
+            self.route_label.grid_remove()
+        available = route is not None and self.show_route is not None
+        self.route_button.state(["!disabled"] if available else ["disabled"])
+
+    def set_start(self, location):
+        self.here_text.set(location)
+        self.start_label.configure(text=location)
+        floor = location.rsplit(" · ", 1)[-1]
+        if floor != self.active_start_floor:
+            self.area_box.configure(values=tuple(option.rsplit(" · ", 1)[0]
+                                                 for option in LOCATION_GROUPS[floor]))
+            self.active_start_floor = floor
+        self.area_text.set(location.rsplit(" · ", 1)[0])
+        for name, button in self.floor_buttons.items():
+            button.configure(style="Selected.Start.TButton" if name == floor else "Start.TButton")
+        self._update_directions()
+
+    def _select_area(self, event=None):
+        self._choose_start(f"{self.area_text.get()} · {self.active_start_floor}")
+
+    def _toggle_start_picker(self):
+        if self.location_picker.winfo_manager():
+            self.location_picker.grid_remove()
+            self.change_button.configure(text="Change location")
+        else:
+            self.location_picker.grid()
+            self.change_button.configure(text="Done")
+
+    def _choose_start(self, location):
+        self.set_start(location)
+        self.location_picker.grid_remove()
+        self.change_button.configure(text="Change location")
+
+    def _open_route(self):
+        item = self.items[self.gallery.active_index] if self.items and self.gallery.active_index is not None else None
+        if item is not None and self.show_route is not None:
+            self.show_route(self.here_text.get(), item)
+
+    def _filter_category(self, event=None):
+        category = self.category_text.get()
+        self._filling_search = True
+        self.search_text.set("")
+        self._filling_search = False
+        self._hide_suggestions()
+        self.items = ([item for item in self.all_items if item.get("Category") == category]
+                      if category != "All categories" else self.all_items)
+        self._reset_gallery(empty_message="No items in this category yet.")
+
+    def _matching_items(self, query, items):
+        query = " ".join(query.casefold().split())
+        category = self.category_text.get()
+        matches = [item for item in items if query in " ".join(item.get("Item", "").casefold().split())]
+        return sorted(matches, key=lambda item: (
+            item.get("Item", "").casefold() != query,
+            item.get("Category") != category if category != "All categories" else False,
+            not item.get("Item", "").casefold().startswith(query),
+            item.get("Item", "").casefold(),
+        ))
+
+    def _suggest(self, *_):
+        if self._filling_search:
+            return
+        self.search_message.grid_remove()
+        query = self.search_text.get().strip()
+        self.suggestion_items = self._matching_items(query, self.all_items)[:6] if query else []
+        self.suggestions.delete(0, "end")
+        for item in self.suggestion_items:
+            self.suggestions.insert("end", item["Item"])
+        if self.suggestion_items:
+            self.suggestions.configure(height=len(self.suggestion_items))
+            self.suggestions.grid()
+        else:
+            self.suggestions.grid_remove()
+
+    def _hide_suggestions(self, event=None):
+        self.suggestions.grid_remove()
+        self.suggestion_items = []
+        if event is not None and event.widget == self.suggestions:
+            self.entry.focus_set()
+        return "break"
+
+    def _focus_suggestions(self, event=None):
+        if self.suggestion_items:
+            self.suggestions.selection_clear(0, "end")
+            self.suggestions.selection_set(0)
+            self.suggestions.activate(0)
+            self.suggestions.focus_set()
+            return "break"
+
+    def _complete_suggestion(self, event=None):
+        if self.suggestion_items:
+            self._show_match(self.suggestion_items[0])
+            return "break"
+
+    def _choose_suggestion(self, event=None):
+        selection = self.suggestions.curselection()
+        if selection:
+            self._show_match(self.suggestion_items[selection[0]])
+            self.entry.focus_set()
+        return "break"
+
+    def _show_match(self, item):
+        self._filling_search = True
+        self.search_text.set(item["Item"])
+        self._filling_search = False
+        self._hide_suggestions()
+        self.search_message.grid_remove()
+        self.category_text.set(item["Category"])
+        self.items = [candidate for candidate in self.all_items
+                      if candidate.get("Category") == item["Category"]]
+        self._reset_gallery(self.items.index(item))
 
     def _search(self, event=None):
-        name = self.entry.get().strip()
+        name = self.search_text.get().strip()
         if not name:
             self._show_search_message("Enter the name of the item you want to find.")
             return "break"
 
         try:
-            item = self.collection.find_item(name)
-            if item is None:
-                self._show_search_message("Item is not in the museum.")
-                return "break"
-            if item not in self.items:
-                items = self.collection.read_items()
-                index = items.index(item)
-                self.items = items
-            else:
-                index = self.items.index(item)
-        except (OSError, UnicodeError, csv.Error, KeyError, ValueError):
+            self.all_items = self.collection.read_items()
+            matches = self._matching_items(name, self.all_items)
+        except (OSError, UnicodeError, csv.Error):
             self._show_search_message("Could not read museum.csv.")
         else:
-            self.search_message.grid_remove()
-            self._reset_gallery(index)
+            if matches:
+                self._show_match(matches[0])
+            else:
+                self._hide_suggestions()
+                self._show_search_message("No matching items found. Try a shorter title or another word.")
         return "break"
 
     def _show_search_message(self, message):
@@ -136,7 +408,7 @@ class VisitorPage(ttk.Frame):
         self.search_message.grid()
 
 
-class GalleryCanvas(tk.Canvas):
+class GalleryCanvas(TranslatedCanvas):
     """Project framed panels on the inside of a ring that turns as visitors browse."""
 
     def __init__(self, parent, theme, styles, item_changed):
@@ -359,5 +631,8 @@ class GalleryCanvas(tk.Canvas):
             panel(-picture_half, -0.27, picture_half, 0.266, PLACEHOLDER_COLORS[palette_index])
             self.frame_slots[frame] = slot
 
+        if self.count > 1:
+            self.create_text(width / 2, height - 18, text="Swipe to browse",
+                             fill=colors["muted"], font=self.body_font)
         if self.focus_get() == self:
             self.create_rectangle(1, 1, width - 1, height - 1, outline=colors["accent"], width=2)

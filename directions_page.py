@@ -11,19 +11,20 @@ from urllib.parse import urlencode
 
 from museum_info import MUSEUM_ADDRESS, MUSEUM_NAME
 from museum_style import THEMES
+from museum_i18n import TranslatedCanvas
 
 
 MAP_COLORS = {
     "Light": {
-        "water": "#f3e8eb", "land": "#ffffff", "park": "#f6dce2", "road": "#e5d9dc",
-        "shore": "#d6b7bf", "walk": "#bc4052",
+        "water": "#eeeeee", "land": "#ffffff", "park": "#e2e2e2", "road": "#cccccc",
+        "shore": "#aaaaaa", "walk": "#b51224",
     },
     "Dark": {
-        "water": "#21171d", "land": "#2b1d24", "park": "#57313c", "road": "#4b343d",
-        "shore": "#71505b", "walk": "#ff9aa7",
+        "water": "#181818", "land": "#292929", "park": "#383838", "road": "#555555",
+        "shore": "#777777", "walk": "#ff6473",
     },
 }
-# Subway line colors from the MTA's published palette and GTFS feed.
+# MTA subway service colors make the route match station signage.
 SUBWAY_COLORS = {
     service: color
     for services, color in (
@@ -37,11 +38,12 @@ SUBWAY_COLORS = {
 LIGHT_BADGE_COLORS = {"#EB6800", "#799534", "#7C858C", "#F6BC26", "#009952"}
 
 
+
 @dataclass(frozen=True)
 class Route:
     name: str
     map_label: str
-    origin: str
+    destination: str
     mode: str
     summary: str
     steps: tuple[str, ...]
@@ -49,34 +51,34 @@ class Route:
 
     @property
     def maps_url(self):
-        query = urlencode({"api": 1, "origin": self.origin,
-                           "destination": MUSEUM_ADDRESS, "travelmode": self.mode})
+        query = urlencode({"api": 1, "origin": MUSEUM_ADDRESS,
+                           "destination": self.destination, "travelmode": self.mode})
         return f"https://www.google.com/maps/dir/?{query}"
 
 
 ROUTES = {
     "wtc": Route(
         "World Trade Center", "World Trade Center", "World Trade Center subway station, New York, NY",
-        "transit", "4 or 5 train + walk",
-        ("Walk to Fulton St and take an uptown 4 or 5 to Grand Central–42 St.",
-         "Exit at East 42nd Street and walk west to Madison Avenue.",
-         "Turn south on Madison Avenue. The entrance is between 36th and 37th Streets."),
+        "transit", "Walk + 4 or 5 train",
+        ("Walk north on Madison Avenue, then east on 42nd Street to Grand Central–42 St.",
+         "Take a downtown 4 or 5 train to Fulton St.",
+         "Exit at Fulton St and follow signs west to the World Trade Center."),
         ("4", "5"),
     ),
     "queens": Route(
         "Queens · Court Square", "Court Sq–23 St", "Court Sq-23 St subway station, Queens, NY",
-        "transit", "E to 6 train + walk",
-        ("Take the Manhattan-bound E to Lexington Av/53 St.",
-         "Follow signs to 51 St and take the downtown 6 to 33 St.",
-         "Walk west on East 33rd Street to Madison Avenue, then north to the museum."),
-        ("E", "6"),
+        "transit", "Walk + 6 and E trains",
+        ("Walk south on Madison Avenue, then east on 33rd Street to the 33 St station.",
+         "Take an uptown 6 to 51 St and follow signs to Lexington Av/53 St.",
+         "Take a Queens-bound E train to Court Sq–23 St."),
+        ("6", "E"),
     ),
     "penn": Route(
         "Penn Station", "Penn Station", "Penn Station, New York, NY",
-        "walking", "Walk from Penn Station",
-        ("Exit onto Seventh Avenue and head to West 34th Street.",
-         "Walk east on 34th Street to Madison Avenue.",
-         "Turn north on Madison Avenue. The entrance is between 36th and 37th Streets."),
+        "walking", "Walk to Penn Station",
+        ("Walk south on Madison Avenue to East 34th Street.",
+         "Turn west and continue along 34th Street to Seventh Avenue.",
+         "Enter Penn Station at Seventh Avenue and 34th Street."),
     ),
 }
 
@@ -103,7 +105,7 @@ class DirectionsPage(ttk.Frame):
         header = ttk.Frame(self)
         header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         header.columnconfigure(0, weight=1)
-        ttk.Label(header, text="Directions", style="Title.Directions.TLabel").grid(row=0, column=0, sticky="w")
+        ttk.Label(header, text="Transit", style="Title.Directions.TLabel").grid(row=0, column=0, sticky="w")
         ttk.Label(header, text=f"{MUSEUM_NAME} · {MUSEUM_ADDRESS}", style="Muted.TLabel").grid(
             row=1, column=0, sticky="w"
         )
@@ -118,7 +120,7 @@ class DirectionsPage(ttk.Frame):
         sidebar.columnconfigure(0, weight=1)
         sidebar.rowconfigure(6, weight=1)
 
-        ttk.Label(sidebar, text="Starting point", style="RouteHeading.Panel.TLabel").grid(
+        ttk.Label(sidebar, text="Destination from the Morgan", style="RouteHeading.Panel.TLabel").grid(
             row=0, column=0, sticky="w", pady=(0, 6)
         )
         self.route_buttons = {}
@@ -158,12 +160,21 @@ class DirectionsPage(ttk.Frame):
     def _configure_styles(styles):
         style = styles.style
         sans = styles.body_font[0]
-        style.configure("Title.Directions.TLabel", font=(styles.heading_font[0], -35))
-        style.configure("RouteHeading.Panel.TLabel", font=(sans, -16, "bold"))
-        style.configure("Step.Panel.TLabel", font=(sans, -14))
-        style.configure("StepNumber.Panel.TLabel", font=(sans, -14, "bold"))
-        style.configure("Train.Panel.TLabel", font=(sans, -13, "bold"), padding=(3, 2))
-        style.configure("Route.TButton", anchor="w", padding=(10, 5), font=(sans, -14, "bold"))
+        style.configure("Title.Directions.TLabel", font=(styles.heading_font[0], -styles.px(35)))
+        style.configure("RouteHeading.Panel.TLabel", font=(sans, -styles.px(16), "bold"))
+        style.configure("Step.Panel.TLabel", font=(sans, -styles.px(14)))
+        style.configure("StepNumber.Panel.TLabel", font=(sans, -styles.px(14), "bold"))
+        style.configure("Train.Panel.TLabel", font=(sans, -styles.px(13), "bold"),
+                        padding=(styles.px(3), styles.px(2)))
+        style.configure("Route.TButton", anchor="w", padding=(styles.px(10), styles.px(5)),
+                        font=(sans, -styles.px(14), "bold"))
+
+    def set_scale(self, styles):
+        px = styles.px
+        self.configure(padding=(px(26), px(12), px(26), px(16)))
+        self._configure_styles(styles)
+        for label in self.steps:
+            label.configure(wraplength=px(245))
 
     def set_theme(self, theme):
         colors = THEMES[theme]
@@ -185,8 +196,8 @@ class DirectionsPage(ttk.Frame):
             badge.pack_forget()
         for badge, train in zip(self.train_badges, route.trains):
             color = SUBWAY_COLORS[train]
-            ink = "#0b0d0c" if color in LIGHT_BADGE_COLORS else "white"
-            badge.configure(text=train, background=color, foreground=ink)
+            badge.configure(text=train, background=color,
+                            foreground="#111111" if color in LIGHT_BADGE_COLORS else "white")
             badge.pack(side="left", padx=(4, 0))
         for label, step in zip(self.steps, route.steps):
             label.configure(text=step)
@@ -202,7 +213,7 @@ class DirectionsPage(ttk.Frame):
             messagebox.showerror("Couldn't open Google Maps", "Check that a default web browser is set.", parent=self)
 
 
-class RouteMap(tk.Canvas):
+class RouteMap(TranslatedCanvas):
     """Draw the geographic base and highlight a route inside the current viewport."""
 
     def __init__(self, parent, font_family, select_route):

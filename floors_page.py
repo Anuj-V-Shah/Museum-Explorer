@@ -10,7 +10,9 @@ from museum_floors import (
     BUILDINGS, CENTRAL_PAVILION, EAST_WING, FLOORS, GLAZED_LINK, ROAD, SITE,
     WEST_WING, rectangle,
 )
+from museum_routes import FLOOR_CHANGE, route_for
 from museum_style import THEMES
+from museum_i18n import TranslatedCanvas
 
 
 TIMELINE_GUTTER = 60
@@ -20,20 +22,29 @@ VAULT_RIGHT = 279
 FLOOR_THICKNESS = 13
 FLOOR_TWO_SCROLL_FACTOR = 2.0
 
+# The architectural model has its own material palette, independent of the UI.
 MODEL_COLORS = {
     "Light": {
-        "stage": "#fffafa", "grid": "#f1e3e6", "guide": "#b77c87", "edge": "#824b58",
-        "base": "#d8aab3", "paper": "#ffffff", "room": "#f4dce1", "selected": "#e66c7b",
-        "stone": "#e5c3ca", "glass": "#ffd9df", "roof": "#fff0f2", "road": "#eedfe2",
-        "site": "#faf1f3", "cut": "#bb7986", "stack": "#a94c5d",
+        "stage": "#f4f3ef", "grid": "#e5e4de", "guide": "#788477", "edge": "#50584f",
+        "base": "#b6a88d", "paper": "#f4ead6", "room": "#e8bd75", "selected": "#ed755d",
+        "stone": "#bc8068", "glass": "#9bcbd0", "roof": "#e7d2b1", "road": "#a7a6a1",
+        "site": "#9dc78d", "cut": "#9a6b56", "stack": "#815641",
     },
     "Dark": {
-        "stage": "#1e151a", "grid": "#33252c", "guide": "#a87884", "edge": "#d4a3af",
-        "base": "#674650", "paper": "#533942", "room": "#7b4f5b", "selected": "#e77d8d",
-        "stone": "#a2707b", "glass": "#ca8291", "roof": "#b88290", "road": "#36262d",
-        "site": "#2c1e24", "cut": "#815562", "stack": "#8e394b",
+        "stage": "#202420", "grid": "#303a31", "guide": "#96aa98", "edge": "#b8c6b4",
+        "base": "#8b7962", "paper": "#c6b99d", "room": "#d5a25e", "selected": "#ef826d",
+        "stone": "#ad725e", "glass": "#7fb8bf", "roof": "#c2ad90", "road": "#636b66",
+        "site": "#628e60", "cut": "#9c6c56", "stack": "#744d3c",
     },
 }
+ROOM_PALETTE = ("#e8bd75", "#9dc9c3", "#d7a18d", "#b4bc83", "#a7b4d1", "#d5b39a", "#d8a9b0", "#bdc98e")
+TREE_POSITIONS = ((59, 48, 1.0), (61, 99, 0.8), (59, 155, 1.1),
+                  (61, 220, 0.8), (397, 70, 0.9), (400, 140, 1.1),
+                  (398, 220, 0.8), (397, 420, 1.0), (57, 416, 0.9))
+IDLE_SECONDS = 5
+AUTO_SCROLL_SPEED = 1 / 3  # Timeline units per second.
+AUTO_FRAME_MS = 16
+
 
 
 @dataclass(frozen=True)
@@ -106,60 +117,161 @@ class FloorsPage(ttk.Frame):
         self.position = self.target = 0.0
         self.tick_time = 0.0
         self.animation = None
+        self.route = None
+        self.route_step = 0
+        self.route_scroll = 0.0
+        self.last_route_scroll = 0.0
         self.window_system = self.tk.call("tk", "windowingsystem")
+        self.last_activity = time.monotonic()
+        self.last_idle_tick = self.last_activity
+        self.idle_timer = None
 
         header = ttk.Frame(self)
         header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
         header.columnconfigure(0, weight=1)
-        ttk.Label(header, text="Explore the museum", font=(styles.heading_font[0], -35)).grid(
-            row=0, column=0, sticky="w"
-        )
-        ttk.Label(header, text="Scroll or use ↑ and ↓ to tour each room. Drag the timeline to jump ahead.",
-                  style="Muted.TLabel").grid(row=1, column=0, sticky="w")
+        self.header_title = ttk.Label(header, text="Explore the museum",
+                                      font=(styles.heading_font[0], -35))
+        self.header_title.grid(row=0, column=0, sticky="w")
+        self.header_hint = ttk.Label(
+            header, text="Scroll or use ↑ and ↓ to explore.",
+            style="Muted.TLabel")
+        self.header_hint.grid(row=1, column=0, sticky="w")
         ttk.Button(header, text="← Back", command=go_back).grid(row=0, column=1, rowspan=2, sticky="e")
 
-        self.model = CampusModel(self, styles, self.move_to)
+        self.model = CampusModel(self, styles, self.move_to, self._step_route)
         self.model.grid(row=1, column=0, sticky="nsew")
         self._bind_controls(self)
         self.set_theme(theme)
+        self.idle_timer = self.after(AUTO_FRAME_MS, self._idle_tick)
 
     def _bind_controls(self, widget):
-        widget.bind("<MouseWheel>", self._wheel)
+        for sequence in ("<Motion>", "<Button-1>", "<B1-Motion>", "<ButtonRelease-1>", "<KeyPress>", "<MouseWheel>"):
+            widget.bind(sequence, self._record_activity, add="+")
+        widget.bind("<MouseWheel>", self._wheel, add="+")
         if self.window_system == "x11":
             widget.bind("<Button-4>", lambda event: self._step(-1))
             widget.bind("<Button-5>", lambda event: self._step(1))
         widget.bind("<Up>", lambda event: self._step(-1))
         widget.bind("<Down>", lambda event: self._step(1))
-        widget.bind("<Home>", lambda event: self.move_to(0))
-        widget.bind("<End>", lambda event: self.move_to(LAST_STOP))
+        widget.bind("<Home>", lambda event: self._jump_to_end(False))
+        widget.bind("<End>", lambda event: self._jump_to_end(True))
         for child in widget.winfo_children():
             self._bind_controls(child)
+
+    def _record_activity(self, event=None):
+        self.last_activity = time.monotonic()
+
+    def _idle_tick(self):
+        self.idle_timer = None
+        now = time.monotonic()
+        elapsed = max(0.0, now - max(self.last_idle_tick, self.last_activity + IDLE_SECONDS))
+        self.last_idle_tick = now
+        if (elapsed and self.winfo_viewable() and self.route is None and not self.model.dragging
+                and self.position < LAST_STOP):
+            if self.animation is not None:
+                self.after_cancel(self.animation)
+                self.animation = None
+            # Limit a delayed frame so returning to the app never causes a jump.
+            distance = scroll_distance(self.position) + AUTO_SCROLL_SPEED * min(elapsed, 0.05)
+            self.position = self.target = min(LAST_STOP, position_at_scroll(distance))
+            self.model.show(self.position)
+        self.idle_timer = self.after(AUTO_FRAME_MS, self._idle_tick)
 
     def set_theme(self, theme):
         self.model.set_theme(theme)
 
+    def set_scale(self, styles):
+        px = styles.px
+        self.configure(padding=(px(26), px(12), px(26), px(16)))
+        self.header_title.configure(font=(styles.heading_font[0], -px(35)))
+        self.model.title_font = (styles.heading_font[0], -px(28))
+        self.model.room_font = (styles.heading_font[0], -px(22))
+        self.model.body_font = (styles.body_font[0], -px(15))
+        self.model.caption_font = (styles.body_font[0], -px(12))
+        self.model.label_font = (styles.body_font[0], -px(12), "bold")
+        self.model._draw()
+
     def focus_model(self):
         self.model.focus_set()
 
+    def set_route(self, start, item):
+        self._record_activity()
+        self.route = route_for(start, item)
+        if self.route is None:
+            self.clear_route()
+            return
+        if self.animation is not None:
+            self.after_cancel(self.animation)
+            self.animation = None
+        self.position = self.target = 0.0
+        self.route_step = 0
+        self.route_scroll = 0.0
+        self.last_route_scroll = 0.0
+        self.header_title.configure(text="Directions")
+        self.header_hint.grid_remove()
+        self.model.set_route(self.route, self.route_step)
+        self.model.show(self.position)
+
+    def clear_route(self):
+        self._record_activity()
+        self.route = None
+        if self.animation is not None:
+            self.after_cancel(self.animation)
+            self.animation = None
+        self.position = self.target = 0.0
+        self.header_title.configure(text="Explore the museum")
+        self.header_hint.grid()
+        self.model.set_route(None, 0)
+        self.model.show(self.position)
+
+    def _step_route(self, change):
+        if self.route is None:
+            return "break"
+        self.route_step = max(0, min(len(self.route.points) - 1, self.route_step + change))
+        self.model.set_route(self.route, self.route_step)
+        self.move_to(self.route_step)
+        return "break"
+
     def destroy(self):
+        if self.idle_timer is not None:
+            self.after_cancel(self.idle_timer)
+            self.idle_timer = None
         if self.animation is not None:
             self.after_cancel(self.animation)
         super().destroy()
 
     def move_to(self, position):
-        self.target = max(0.0, min(LAST_STOP, position))
+        self._record_activity()
+        last = len(self.route.points) - 1 if self.route is not None else LAST_STOP
+        self.target = max(0.0, min(last, position))
         if self.animation is None and self.position != self.target:
             self.tick_time = time.monotonic()
             self.animation = self.after(16, self._animate)
         return "break"
 
     def _step(self, direction):
+        if self.route is not None:
+            return self._step_route(direction)
         return self.move_to(stop_index(self.target) + direction)
 
+    def _jump_to_end(self, last):
+        if self.route is not None:
+            return self._step_route((len(self.route.points) - 1 if last else 0) - self.route_step)
+        return self.move_to(LAST_STOP if last else 0)
+
     def _wheel(self, event):
+        self._record_activity()
         if not event.delta:
             return "break"
         units = event.delta / 120 if self.window_system != "aqua" or abs(event.delta) >= 120 else event.delta / 3
+        if self.route is not None:
+            self.route_scroll += units
+            now = time.monotonic()
+            if abs(self.route_scroll) >= 0.9 and now - self.last_route_scroll >= 0.22:
+                self._step_route(-1 if self.route_scroll > 0 else 1)
+                self.route_scroll = 0.0
+                self.last_route_scroll = now
+            return "break"
         distance = scroll_distance(self.target) - 0.055 * LAST_STOP * units
         return self.move_to(position_at_scroll(distance))
 
@@ -176,10 +288,10 @@ class FloorsPage(ttk.Frame):
         self.model.show(self.position)
 
 
-class CampusModel(tk.Canvas):
-    """Draw one rotating campus model as its floors separate during the tour."""
+class CampusModel(TranslatedCanvas):
+    """Draw the campus tour or the floors used by an item route."""
 
-    def __init__(self, parent, styles, move_to):
+    def __init__(self, parent, styles, move_to, step_route):
         super().__init__(parent, width=1, height=1, highlightthickness=1, borderwidth=0, takefocus=True)
         self.title_font = (styles.heading_font[0], -28)
         self.room_font = (styles.heading_font[0], -22)
@@ -187,8 +299,12 @@ class CampusModel(tk.Canvas):
         self.caption_font = (styles.body_font[0], -12)
         self.label_font = (styles.body_font[0], -12, "bold")
         self.move_to = move_to
+        self.step_route = step_route
         self.position = 0.0
+        self.route = None
+        self.route_step = 0
         self.dragging = False
+        self.touch_start_y = None
         self.bind("<Configure>", self._draw)
         self.bind("<Button-1>", self._click)
         self.bind("<B1-Motion>", self._drag)
@@ -206,20 +322,29 @@ class CampusModel(tk.Canvas):
         self.position = position
         self._draw()
 
+    def set_route(self, route, step):
+        self.route = route
+        self.route_step = step
+        self._draw()
+
     def _chapter_link(self):
         return next((tag for tag in self.gettags("current") if tag.startswith("chapter:")), "")
 
     def _hover(self, event):
-        cursor = "hand2" if self._chapter_link() or self._on_track(event.x, event.y) else ""
+        cursor = "" if self.route is not None else (
+            "hand2" if (self._chapter_link() or self._on_track(event.x, event.y)) else "")
         if self.cget("cursor") != cursor:
             self.configure(cursor=cursor)
 
     def _on_track(self, x, y):
-        return (TIMELINE_GUTTER - 12 <= x <= self.winfo_width() - TIMELINE_GUTTER + 12
+        return (self.route is None and TIMELINE_GUTTER - 12 <= x <= self.winfo_width() - TIMELINE_GUTTER + 12
                 and abs(y - (self.winfo_height() - 42)) <= 10)
 
     def _click(self, event):
         self.focus_set()
+        if self.route is not None:
+            self.touch_start_y = event.y
+            return
         if self._on_track(event.x, event.y):
             self.dragging = True
             self._drag(event)
@@ -229,6 +354,8 @@ class CampusModel(tk.Canvas):
             self.move_to(int(tag.split(":")[1]))
 
     def _drag(self, event):
+        if self.route is not None:
+            return
         if self.dragging:
             span = self.winfo_width() - 2 * TIMELINE_GUTTER
             if span > 0:
@@ -236,6 +363,11 @@ class CampusModel(tk.Canvas):
                 self.move_to(position)
 
     def _release(self, event):
+        if self.route is not None:
+            if self.touch_start_y is not None and abs(event.y - self.touch_start_y) >= 50:
+                self.step_route(1 if event.y < self.touch_start_y else -1)
+            self.touch_start_y = None
+            return
         self._drag(event)
         self.dragging = False
 
@@ -244,19 +376,86 @@ class CampusModel(tk.Canvas):
         if width < 300 or height < 200:
             return
         self.delete("all")
-        panel = min(260, max(202, round(width * 0.25)))
-        scene_bottom = height - 67
+        panel = (min(340, max(300, round(width * 0.28))) if self.route is not None
+                 else min(260, max(202, round(width * 0.25))))
+        scene_bottom = height if self.route is not None else height - 67
         scene = (panel, 0, width, scene_bottom)
         stop = TOUR[stop_index(self.position)]
 
-        for x in range(panel + 26, width, 26):
-            self.create_line(x, 0, x, scene_bottom, fill=self.colors["grid"])
-        for y in range(26, scene_bottom, 26):
-            self.create_line(panel, y, width, y, fill=self.colors["grid"])
+        if self.route is None:
+            for x in range(panel + 26, width, 26):
+                self.create_line(x, 0, x, scene_bottom, fill=self.colors["grid"])
+            for y in range(26, scene_bottom, 26):
+                self.create_line(panel, y, width, y, fill=self.colors["grid"])
 
-        self._draw_model(scene)
+        if self.route is None:
+            self._draw_model(scene)
+        else:
+            self._draw_route_model(scene)
         self._draw_panel(panel, scene_bottom, stop)
-        self._draw_timeline(width, height, stop)
+        if self.route is None:
+            self._draw_timeline(width, height, stop)
+
+    def _draw_route_model(self, scene):
+        colors = self.colors
+        route_floors = {point.floor for point in self.route.points}
+        stacked = len(route_floors) > 1
+        heights = (280, 0, -280) if stacked else (0, 0, 0)
+        bounds = [(x, y, heights[index] - FLOOR_THICKNESS * side)
+                  for index in route_floors for x, y in FLOORS[index].outline for side in (0, 1)]
+        self._frame(scene, bounds, -0.68, 0.59, padding=(48, 48))
+
+        for index in sorted(route_floors, reverse=True):
+            floor = FLOORS[index]
+            focus = max(0.0, 1 - min(abs(self.position - number)
+                                     for number, point in enumerate(self.route.points) if point.floor == index))
+            visibility = 0.54 + 0.46 * focus if stacked else 1.0
+            paper = mix(colors["stage"], colors["paper"], visibility)
+            base = mix(colors["stage"], colors["base"], visibility)
+            edge = mix(colors["stage"], colors["edge"], visibility)
+            guide = mix(colors["stage"], colors["guide"], visibility)
+            self._solid(floor.outline, heights[index], FLOOR_THICKNESS, paper, base, edge)
+            for outline in floor.spaces:
+                self._surface(outline, heights[index], "", guide)
+            for room_index, room in enumerate(floor.rooms):
+                room_color = ROOM_PALETTE[(index * 3 + room_index) % len(ROOM_PALETTE)]
+                room_fill = (mix(room_color, colors["selected"], 0.35)
+                             if room.name == self.route.destination else room_color)
+                self._surface(room.outline, heights[index],
+                              mix(colors["stage"], room_fill, visibility), edge)
+            if stacked:
+                corners = [self._point(x, y, heights[index]) for x, y in floor.outline]
+                self.create_text(min(x for x, _ in corners), min(y for _, y in corners) - 8,
+                                 text=floor.name, anchor="sw", font=self.body_font,
+                                 fill=mix(colors["stage"], self.theme["text"], visibility))
+
+        for index, point in enumerate(self.route.points[:-1]):
+            next_point = self.route.points[index + 1]
+            start = self._point(*point.marker, heights[point.floor] + 5)
+            end = self._point(*next_point.marker, heights[next_point.floor] + 5)
+            self.create_line(*start, *end, fill=colors["guide"], width=4, capstyle="round")
+            progress = max(0.0, min(1.0, self.position - index))
+            if progress > 0:
+                current = (blend(start[0], end[0], progress), blend(start[1], end[1], progress))
+                self.create_line(*start, *current, fill=self.theme["accent"], width=5,
+                                 capstyle="round")
+
+        for index, point in enumerate(self.route.points):
+            x, y = self._point(*point.marker, heights[point.floor] + 5)
+            active = index == self.route_step
+            radius = 12 if active else 9
+            self.create_oval(x - radius, y - radius, x + radius, y + radius,
+                             fill=self.theme["accent"] if active else colors["paper"],
+                             outline=self.theme["accent"], width=2)
+            self.create_text(x, y, text=str(index + 1), font=self.label_font,
+                             fill=self.theme["accent_text"] if active else self.theme["accent"])
+            if active:
+                label = self.create_text(x, y - radius - 6, text=point.name, anchor="s",
+                                         fill=self.theme["text"], font=self.label_font)
+                left, top, right, bottom = self.bbox(label)
+                background = self.create_rectangle(left - 6, top - 4, right + 6, bottom + 4,
+                                                   fill=self.theme["surface"], outline=self.theme["border"])
+                self.tag_lower(background, label)
 
     def _draw_model(self, scene):
         position = self.position / LAST_STOP
@@ -299,6 +498,8 @@ class CampusModel(tk.Canvas):
             self._solid(SITE, site_height, 5, site, road, edge)
             self._surface(ROAD, site_height - 1, road, edge)
             self._line((50, 464, site_height), (415, 464, site_height), colors["stage"], dash=(7, 5))
+            for x, y, size in TREE_POSITIONS:
+                self._draw_tree(x, y, site_height, size, shell)
 
         for index in (2, 1, 0):
             self._draw_floor_layer(index, heights[index], opening, street)
@@ -337,15 +538,16 @@ class CampusModel(tk.Canvas):
         horizontal, vertical = self._project(x, y, z)
         return self.center_x + self.scale * horizontal, self.center_y + self.scale * vertical
 
-    def _face(self, vertices, fill, outline=None):
+    def _face(self, vertices, fill, outline=None, tags=()):
         points = [coordinate for vertex in vertices for coordinate in self._point(*vertex)]
-        self.create_polygon(*points, fill=fill, outline=self.colors["edge"] if outline is None else outline)
+        self.create_polygon(*points, fill=fill,
+                            outline=self.colors["edge"] if outline is None else outline, tags=tags)
 
     def _line(self, start, end, fill, **options):
         self.create_line(*self._point(*start), *self._point(*end), fill=fill, **options)
 
-    def _surface(self, outline, z, fill, edge=None):
-        self._face([(x, y, z) for x, y in outline], fill, edge)
+    def _surface(self, outline, z, fill, edge=None, tags=()):
+        self._face([(x, y, z) for x, y in outline], fill, edge, tags)
 
     def _elevation(self, left, right, y, low, high, fill, edge=None):
         self._face(((left, y, low), (right, y, low), (right, y, high), (left, y, high)), fill, edge)
@@ -356,6 +558,25 @@ class CampusModel(tk.Canvas):
                 self._face(((x1, y1, z), (x2, y2, z), (x2, y2, z - thickness),
                             (x1, y1, z - thickness)), side, edge)
         self._surface(outline, z, fill, edge)
+
+    def _draw_tree(self, x, y, ground, size, visibility):
+        """Draw a small faceted tree in the same projected space as the campus."""
+        size *= visibility
+        trunk = mix(self.colors["stage"], "#684a36", visibility)
+        self._face(((x - 1.5 * size, y, ground), (x + 1.5 * size, y, ground),
+                    (x + 1.5 * size, y, ground + 18 * size),
+                    (x - 1.5 * size, y, ground + 18 * size)), trunk, "")
+        for level, radius in ((12, 12), (20, 10), (27, 7)):
+            z = ground + level * size
+            r = radius * size
+            tip = (x, y, z + 14 * size)
+            for vertices, color in (
+                (((x-r, y, z), (x, y+r, z), tip), "#337448"),
+                (((x, y+r, z), (x+r, y, z), tip), "#225638"),
+                (((x+r, y, z), (x, y-r, z), tip), "#4c9658"),
+                (((x, y-r, z), (x-r, y, z), tip), "#62a765"),
+            ):
+                self._face(vertices, mix(self.colors["stage"], color, visibility), "")
 
     def _draw_building(self, building, shell):
         left, back, right, front = building.footprint
@@ -428,11 +649,11 @@ class CampusModel(tk.Canvas):
         for outline in floor.spaces:
             shape = tuple((x, blend(y, SECTION_Y, street)) for x, y in outline)
             self._surface(shape, z, "", mix(colors["stage"], colors["guide"], visibility))
-        for room in floor.rooms:
+        for room_index, room in enumerate(floor.rooms):
             shape = tuple((x, blend(y, SECTION_Y, street)) for x, y in room.outline)
-            fill = mix(colors["stage"], colors["room"], visibility)
+            fill = mix(colors["stage"], ROOM_PALETTE[(index * 3 + room_index) % len(ROOM_PALETTE)], visibility)
             edge = mix(colors["stage"], colors["edge"], visibility * 0.6)
-            self._surface(shape, z, fill, edge)
+            self._surface(shape, z, fill, edge, tags=(f"room:{room.name}",))
 
     def _draw_room_highlights(self, heights, opening, street):
         colors = self.colors
@@ -444,7 +665,8 @@ class CampusModel(tk.Canvas):
                 continue
             room = FLOORS[stop.chapter.floor].rooms[stop.room]
             z = heights[stop.chapter.floor]
-            fill = mix(colors["room"], colors["selected"], strength)
+            room_color = ROOM_PALETTE[(stop.chapter.floor * 3 + stop.room) % len(ROOM_PALETTE)]
+            fill = mix(room_color, colors["selected"], strength)
             shape = tuple((x, blend(y, SECTION_Y, street)) for x, y in room.outline)
             self._surface(shape, z, fill, colors["edge"])
             marker_x, marker_y = room.marker
@@ -528,6 +750,9 @@ class CampusModel(tk.Canvas):
         theme = self.theme
         self.create_rectangle(0, 0, width, height, fill=theme["surface"], outline="")
         self.create_line(width, 0, width, height, fill=theme["border"])
+        if self.route is not None:
+            self._draw_route_panel(width, height)
+            return
         compact = height < 435 or width < 225
         x, top = (16, 17) if compact else (22, 33)
         wrap = width - 2 * x
@@ -551,9 +776,53 @@ class CampusModel(tk.Canvas):
             y = self.bbox(label)[3] + (6 if compact else 9)
             self.create_text(x, y, text=room.description, width=wrap,
                              anchor="nw", font=body_font, fill=theme["muted"])
-        else:
-            self.create_text(x, height - 19, text="Schematic 3D model", anchor="sw",
-                             font=self.caption_font, fill=theme["muted"])
+
+    def _draw_route_panel(self, width, height):
+        theme = self.theme
+        x = 22
+        wrap = width - 2 * x
+        compact = height < 600 or len(self.route.points) > 5
+        title_font = (self.title_font[0], -22 if compact else -27)
+        step_font = (self.body_font[0], -14 if compact else -17)
+        instruction_font = (self.body_font[0], -12 if compact else -15)
+
+        item = self.create_text(x, 20, text=self.route.item_name, anchor="nw", width=wrap,
+                                font=title_font, fill=theme["text"])
+        y = self.bbox(item)[3] + (14 if compact else 22)
+        faded_text = mix(theme["surface"], theme["text"], 0.42)
+        faded_accent = mix(theme["surface"], theme["accent"], 0.48)
+        for index, route_point in enumerate(self.route.points):
+            active = index == self.route_step
+            final = index == len(self.route.points) - 1
+            if final:
+                instruction = "Look for this item in the room."
+            elif self.route.points[index + 1].floor != route_point.floor:
+                next_floor = FLOORS[self.route.points[index + 1].floor].name
+                instruction = f"Take the elevator or stairs to {next_floor}."
+            else:
+                next_point = self.route.points[index + 1]
+                if next_point.name == FLOOR_CHANGE:
+                    instruction = ("Go to the elevator or stairs by Gilbert Court." if route_point.floor == 1
+                                   else "Go to the elevator or stairs.")
+                else:
+                    instruction = f"Follow signs to {next_point.name}."
+            number = self.create_text(x, y, text=f"{index + 1}.", anchor="nw",
+                                      font=step_font,
+                                      fill=theme["accent"] if active else faded_accent)
+            label = self.create_text(
+                x + 27, y, text=f"{route_point.name} · {FLOORS[route_point.floor].name}",
+                anchor="nw", width=wrap - 27, font=step_font,
+                fill=theme["text"] if active else faded_text)
+            row_bottom = max(self.bbox(number)[3], self.bbox(label)[3])
+            detail = self.create_text(x + 27, row_bottom + 3, text=instruction,
+                                      anchor="nw", width=wrap - 27,
+                                      font=instruction_font,
+                                      fill=theme["text"] if active else faded_text)
+            y = self.bbox(detail)[3] + (6 if compact else 11)
+        if self.route_step < len(self.route.points) - 1 and y + 28 < height:
+            self.create_text(x, height - 19, text="Scroll or swipe for the next step",
+                             anchor="sw", width=wrap, font=self.caption_font,
+                             fill=theme["muted"])
 
     def _draw_timeline(self, width, height, stop):
         theme = self.theme

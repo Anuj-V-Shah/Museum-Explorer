@@ -6,7 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from PIL import Image, ImageOps, ImageTk
+from PIL import Image, ImageFilter, ImageOps, ImageTk
 
 from museum_kiosk.museum_collection import CATEGORIES
 from museum_kiosk.museum_routes import LOCATIONS, route_for
@@ -19,11 +19,14 @@ PLACEHOLDER_COLORS = (
     "#a21c2a", "#e06470", "#791420",
 )
 COLLECTION_IMAGES = {
+    "Kneeling Female Donor with Her Patron St. Anne": "female-donor.jpg",
+    "Kneeling Male Donor with His Patron St. William of Maleval": "male-donor.jpg",
     "Madonna of the Magnificat": "madonna-magnificat.jpg",
     "Portrait of a Man with a Pink": "portrait-man-pink.jpg",
     "Madonna and Saints Adoring the Christ Child": "perugino-madonna.jpg",
     "St. John the Baptist": "st-john-baptist.jpg",
     "Lindau Gospels": "lindau-gospels.jpg",
+    "Berthold Sacramentary": "berthold-sacramentary.jpg",
 }
 IMAGE_DIR = Path(__file__).resolve().parents[2] / "assets" / "collection"
 ROOM_COLORS = {
@@ -649,19 +652,26 @@ class GalleryCanvas(TranslatedCanvas):
             self.frame_slots[frame] = slot
             self.frame_slots[placeholder] = slot
 
-            filename = COLLECTION_IMAGES.get(self.items[index].get("Item", ""))
-            if filename:
-                left, top = project(-picture_half, -0.27)
-                right, bottom = project(picture_half, 0.266)
-                image = self._photo(filename, abs(right - left), abs(bottom - top))
-                if image is not None:
-                    self.draw_images.append(image)
-                    picture = self.create_image((left + right) / 2, (top + bottom) / 2, image=image)
-                    self.frame_slots[picture] = slot
-                elif slot == center_slot:
-                    self.create_text(center_x, center_y, text="Image unavailable", fill="white", font=self.body_font)
-            elif slot == center_slot:
-                self.create_text(center_x, center_y, text="Image unavailable", fill="white", font=self.body_font)
+            item = self.items[index]
+            filename = COLLECTION_IMAGES.get(item.get("Item", ""))
+            corners = (project(-picture_half, -0.27), project(picture_half, -0.27),
+                       project(picture_half, 0.266), project(-picture_half, 0.266))
+            photo = self._photo(filename, corners) if filename else None
+            if photo is not None:
+                image, x, y = photo
+                self.draw_images.append(image)
+                picture = self.create_image(x, y, image=image, anchor="nw")
+                self.frame_slots[picture] = slot
+            else:
+                x, y = project(0, -0.04)
+                available_width = max(40, abs(corners[1][0] - corners[0][0]) * 0.78)
+                label = self.create_text(x, y, text=item.get("Item", ""), fill="white",
+                                         font=self.body_font, width=available_width, justify="center")
+                self.frame_slots[label] = slot
+                x, y = project(0, 0.15)
+                label = self.create_text(x, y, text="Image unavailable", fill="white", font=self.body_font,
+                                         width=available_width, justify="center")
+                self.frame_slots[label] = slot
 
         if self.count > 1:
             self.create_text(width / 2, height - 18, text="Swipe to browse",
@@ -669,9 +679,16 @@ class GalleryCanvas(TranslatedCanvas):
         if self.focus_get() == self:
             self.create_rectangle(1, 1, width - 1, height - 1, outline=colors["accent"], width=2)
 
-    def _photo(self, filename, width, height):
-        width, height = max(1, round(width / 8) * 8), max(1, round(height / 8) * 8)
-        key = (filename, width, height)
+    def _photo(self, filename, corners):
+        left = math.floor(min(x for x, _ in corners))
+        top = math.floor(min(y for _, y in corners))
+        right = math.ceil(max(x for x, _ in corners))
+        bottom = math.ceil(max(y for _, y in corners))
+        width, height = right - left, bottom - top
+        if width < 1 or height < 1:
+            return None
+        points = tuple((round(x - left, 1), round(y - top, 1)) for x, y in corners)
+        key = (filename, width, height, points)
         if key not in self.image_cache:
             try:
                 if filename not in self.image_originals:
@@ -679,10 +696,39 @@ class GalleryCanvas(TranslatedCanvas):
                         original = ImageOps.exif_transpose(image).convert("RGB")
                         original.thumbnail((1400, 1400), Image.Resampling.LANCZOS)
                         self.image_originals[filename] = original
-                image = ImageOps.contain(self.image_originals[filename], (width, height), Image.Resampling.LANCZOS)
+                # Fill the frame with a soft backdrop while keeping the complete artwork visible.
+                original = self.image_originals[filename]
+                image = ImageOps.fit(original, (width, height), Image.Resampling.LANCZOS)
+                image = image.filter(ImageFilter.GaussianBlur(max(3, width / 25)))
+                artwork = ImageOps.contain(original, (width, height), Image.Resampling.LANCZOS)
+                image.paste(artwork, ((width - artwork.width) // 2, (height - artwork.height) // 2))
+                target = ((0, 0), (width, 0), (width, height), (0, height))
+                coefficients = self._perspective_coefficients(points, target)
+                image = image.convert("RGBA").transform((width, height), Image.Transform.PERSPECTIVE,
+                                                         coefficients, Image.Resampling.BICUBIC)
                 if len(self.image_cache) >= 80:
                     self.image_cache.clear()
                 self.image_cache[key] = ImageTk.PhotoImage(image, master=self)
-            except (OSError, ValueError):
+            except (OSError, ValueError, ZeroDivisionError):
                 return None
-        return self.image_cache[key]
+        return self.image_cache[key], left, top
+
+    @staticmethod
+    def _perspective_coefficients(points, target):
+        """Map the projected frame back to the rectangular source image."""
+        matrix = []
+        for (x, y), (u, v) in zip(points, target):
+            matrix.append([x, y, 1, 0, 0, 0, -u * x, -u * y, u])
+            matrix.append([0, 0, 0, x, y, 1, -v * x, -v * y, v])
+        for column in range(8):
+            pivot = max(range(column, 8), key=lambda row: abs(matrix[row][column]))
+            matrix[column], matrix[pivot] = matrix[pivot], matrix[column]
+            scale = matrix[column][column]
+            if abs(scale) < 1e-10:
+                raise ValueError("Degenerate frame")
+            matrix[column] = [value / scale for value in matrix[column]]
+            for row in range(8):
+                if row != column:
+                    factor = matrix[row][column]
+                    matrix[row] = [a - factor * b for a, b in zip(matrix[row], matrix[column])]
+        return tuple(row[-1] for row in matrix)

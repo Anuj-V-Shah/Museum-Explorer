@@ -19,6 +19,15 @@ vary by jurisdiction.
 - `lindau-gospels.jpg`: *Lindau Gospels*, jeweled cover. Photo by Daderot,
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lindau_Gospels,_jeweled_cover,_France,_workshop_of_Charles_the_Bald,_c._870-880_AD,_for_a_gospel_book_in_Latin,_Switzerland,_St._Gall,_late_800s_AD_-_Morgan_Library_%26_Museum_-_New_York_City_-_DSC06591.jpg),
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- `berthold-sacramentary.jpg`: *Adoration of the Magi*, a page from the Berthold
+  Sacramentary, Morgan manuscript M.710. [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Master_of_the_Berthold_Sacramentary_-_Adoration_of_the_Magi_-_Google_Art_Project.jpg),
+  sourced from Google Arts & Culture.
+- `female-donor.jpg`: Hans Memling, *Kneeling Female Donor with St. Anne*.
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hans_Memling_-_Old_Woman_at_Prayer_with_St._Anne_-_Google_Art_Project.jpg),
+  sourced from Google Arts & Culture.
+- `male-donor.jpg`: Hans Memling, *Kneeling Male Donor with St. William of Maleval*.
+  [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hans_Memling_011.jpg),
+  sourced from the Yorck Project.
 
-Wikimedia Commons identifies the first three images as faithful reproductions
+Wikimedia Commons identifies the paintings and manuscript page as faithful reproductions
 of two-dimensional public-domain artwork, and public domain in the United States.

@@ -13,7 +13,7 @@ if __package__ in (None, ""):
     # Allow IDEs to run this file directly, regardless of the working directory.
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageTk
 
 from museum_kiosk.pages.collection_page import CollectionPage
 from museum_kiosk.pages.directions_page import DirectionsPage
@@ -43,6 +43,7 @@ class MuseumApp:
         self.compact_header = False
         self.window_scale = 1.0
         self.theme = "Light"
+        self.audio_playing = False
 
         root.title(f"Museum Explorer | {MUSEUM_NAME}")
         root.geometry("1120x740")
@@ -58,6 +59,7 @@ class MuseumApp:
         self.update_clock()
         self.show_home()
         root.bind("<Configure>", self._resize_window)
+        root.bind("<F8>", self._toggle_audio)
         self._refresh_translations()
 
     def _build_header(self):
@@ -96,6 +98,14 @@ class MuseumApp:
         self.language_button = ttk.Button(menu, text="Español", style="Header.TButton",
                                           command=self.toggle_language)
         self.language_button.pack(side="left")
+        self.audio_button = tk.Canvas(menu, highlightthickness=2, borderwidth=0,
+                                      takefocus=True, cursor="hand2")
+        self.audio_button.bind("<Button-1>", self._toggle_audio)
+        self.audio_button.bind("<Return>", self._toggle_audio)
+        self.audio_button.bind("<space>", self._toggle_audio)
+        self.audio_button.bind("<FocusIn>", lambda event: self._draw_audio_button())
+        self.audio_button.bind("<FocusOut>", lambda event: self._draw_audio_button())
+        self._draw_audio_button()
 
         clock = ttk.Frame(header)
         self.clock = clock
@@ -108,6 +118,40 @@ class MuseumApp:
         self.time.pack(anchor="e")
         header.bind("<Configure>", self._fit_header)
         ttk.Frame(root, height=1, style="Rule.TFrame").pack(fill="x")
+
+    def _draw_audio_button(self):
+        size = self.styles.px(36)
+        inset = self.styles.px(4)
+        s = size * 4 / 40
+        colors = THEMES[self.theme]
+        button = self.audio_button
+        button.configure(width=size + 2 * inset, height=size + 2 * inset, background=colors["background"],
+                         highlightbackground=colors["background"], highlightcolor=colors["text"])
+        button.delete("all")
+        icon = Image.new("RGBA", (size * 4, size * 4), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(icon)
+        draw.ellipse((1*s, 1*s, 39*s, 39*s), fill=colors["accent"])
+        draw.polygon([(9*s, 16*s), (14*s, 16*s), (21*s, 11*s), (21*s, 29*s),
+                      (14*s, 24*s), (9*s, 24*s)], fill=colors["accent_text"])
+        width = max(1, round(2*s))
+        if self.audio_playing:
+            draw.arc((20*s, 15*s, 29*s, 25*s), -55, 55, fill=colors["accent_text"], width=width)
+            draw.arc((19*s, 11*s, 35*s, 29*s), -55, 55, fill=colors["accent_text"], width=width)
+        else:
+            draw.line((25*s, 16*s, 32*s, 24*s), fill=colors["accent_text"], width=width)
+            draw.line((32*s, 16*s, 25*s, 24*s), fill=colors["accent_text"], width=width)
+        icon = icon.resize((size, size), Image.Resampling.LANCZOS)
+        self.audio_icon = ImageTk.PhotoImage(icon, master=button)
+        button.create_image(inset + size / 2, inset + size / 2, image=self.audio_icon)
+
+    def _audio_changed(self, playing):
+        self.audio_playing = playing
+        self._draw_audio_button()
+
+    def _toggle_audio(self, event=None):
+        if self.visitor_page is not None and self.guide_page is None:
+            self.visitor_page.toggle_audio()
+        return "break"
 
     def _fit_header(self, event):
         compact = event.width < 1250 * self.window_scale
@@ -137,6 +181,7 @@ class MuseumApp:
         self.styles.set_scale(scale)
         self.apply_theme()
         self._resize_logo()
+        self._draw_audio_button()
         self.content.configure(padding=(self.styles.px(38), self.styles.px(26),
                                         self.styles.px(38), self.styles.px(34)))
         self.header.configure(padding=(self.styles.px(24 if self.compact_header else 38),
@@ -154,6 +199,7 @@ class MuseumApp:
 
     def apply_theme(self):
         self.styles.apply(self.theme)
+        self._draw_audio_button()
         self._update_theme_button()
         if self.login_page is not None:
             self.login_page.set_theme(self.theme)
@@ -215,6 +261,7 @@ class MuseumApp:
         self.date.configure(text=date)
 
     def clear_page(self):
+        self.audio_button.pack_forget()
         for widget in self.content.winfo_children():
             widget.destroy()
         self.login_page = None
@@ -233,6 +280,7 @@ class MuseumApp:
         self.guide_page.set_route(start, item)
 
     def _show_guide(self, page_type, button, focus):
+        self.audio_button.pack_forget()
         if not isinstance(self.guide_page, page_type):
             if self.guide_page is None:
                 focused = self.root.focus_get()
@@ -251,6 +299,8 @@ class MuseumApp:
         self.guide_page.destroy()
         self.guide_page = None
         self.content.pack(fill="both", expand=True)
+        if self.visitor_page is not None:
+            self.audio_button.pack(side="left", padx=(self.styles.px(12), 0))
         target = self.guide_previous_focus
         if target is None or not target.winfo_exists():
             target = (self.visitor_page.entry if self.visitor_page is not None else
@@ -280,7 +330,7 @@ class MuseumApp:
             return "Employee sign-in is unavailable. Check employees.csv."
         if employee is None:
             return "That name and password didn’t match."
-        self.show_collection(employee)
+        self.show_collection(employee.upper())
 
     def show_collection(self, name):
         self.clock.grid_remove()
@@ -299,8 +349,9 @@ class MuseumApp:
         self.clear_page()
         self.visitor_page = VisitorPage(
             self.content, self.collection, name, self.styles, self.theme, self.end_visit,
-            self.show_item_route,
+            self.show_item_route, self._audio_changed,
         )
+        self.audio_button.pack(side="left", padx=(self.styles.px(12), 0))
         self.visitor_page.pack(fill="both", expand=True)
         self.visitor_page.set_scale(self.styles)
 

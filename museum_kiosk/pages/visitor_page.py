@@ -4,12 +4,14 @@ import csv
 import math
 import tkinter as tk
 from pathlib import Path
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from PIL import Image, ImageFilter, ImageOps, ImageTk
 
 from museum_kiosk.museum_collection import CATEGORIES
+from museum_kiosk.museum_floors import FLOORS
 from museum_kiosk.museum_routes import LOCATIONS, route_for
+from museum_kiosk.museum_speech import Speech
 from museum_kiosk.museum_style import THEMES
 from museum_kiosk.museum_i18n import TranslatedCanvas
 
@@ -27,6 +29,27 @@ COLLECTION_IMAGES = {
     "St. John the Baptist": "st-john-baptist.jpg",
     "Lindau Gospels": "lindau-gospels.jpg",
     "Berthold Sacramentary": "berthold-sacramentary.jpg",
+    "Caravaggio’s Boy with a Basket of Fruit in Focus": "caravaggio-boy-with-fruit.jpeg",
+    "Study for the Dead Christ": "study-for-dead-christ.jpeg",
+    "Sketching among the Ruins": "sketching-among-the-ruins.jpeg",
+    "Hujar:Contact": "hujar-contact.jpeg",
+    "Graphic Devotions: Late Medieval European Blockbooks": "graphic-devotions.jpeg",
+    "Rembrandt’s Lions: Art and Exile in the Dutch Republic": "rembrandts-lions.jpeg",
+    "Fantasy and Reality: The Art of Johan Tobias Sergel": "fantasy-and-reality.jpeg",
+    "A Christmas Carol manuscript": "christmas-carol-manuscript.jpeg",
+    "Sol LeWitt’s Wall Drawing 552D": "sol-lewitt-wall-drawing-552d.jpeg",
+    "The Faun": "the-faun.jpeg",
+    "St. Jerome Reading in an Italian Landscape": "st-jerome-reading.jpeg",
+    "Maple Leaf Rag sheet music": "maple-leaf-rag.jpeg",
+    "Ars moriendi blockbook": "ars-moriendi-blockbook.jpeg",
+    "Bust of the Christ Child": "bust-of-the-christ-child.jpeg",
+    "Virgin and Child with Saints Dominic and Barbara": "virgin-child-dominic-barbara.jpeg",
+    "Portrait of a Knight of Malta": "portrait-knight-of-malta.jpeg",
+    "Ragtime: Cakewalk in Pianoland": "ragtime-cakewalk.jpeg",
+    "Come Together: 3,000 Years of Stories and Storytelling": "come-together.jpeg",
+    "Giovanni Bellini’s Pietà Restored": "bellini-pieta-restored.jpeg",
+    "Friends Who Came to See Me: Drawings from John Ashbery’s Collection": "friends-who-came-to-see-me.png",
+    "Henry David Thoreau journal notebook": "thoreau-journal-notebook.jpeg",
 }
 IMAGE_DIR = Path(__file__).resolve().parents[2] / "assets" / "collection"
 ROOM_COLORS = {
@@ -44,10 +67,13 @@ LOCATION_GROUPS = {
 class VisitorPage(ttk.Frame):
     """Display the current item and let visitors jump to an item by name."""
 
-    def __init__(self, parent, collection, name, styles, theme, end_visit, show_route=None):
+    def __init__(self, parent, collection, name, styles, theme, end_visit, show_route=None, audio_changed=None):
         super().__init__(parent)
         self.collection = collection
         self.show_route = show_route
+        self.speech = Speech()
+        self.audio_changed = audio_changed or (lambda playing: None)
+        self.bind("<Destroy>", self._stop_speech_on_destroy, add="+")
         self.styles = styles
         self.items = []
         self.all_items = []
@@ -270,6 +296,7 @@ class VisitorPage(ttk.Frame):
         self.gallery.show(self.items, index, empty_message)
 
     def _show_item(self, index):
+        self._stop_audio()
         item = self.items[index] if self.items else {}
         self.title.configure(text=item.get("Item", ""))
         if item.get("OnView") == "Yes":
@@ -278,6 +305,57 @@ class VisitorPage(ttk.Frame):
             self.location.configure(text=f"Location: {item.get('Location', '')}")
         self.description.configure(text=item.get("Description", ""))
         self._update_directions()
+
+    def _stop_speech_on_destroy(self, event):
+        if event.widget is self:
+            self.speech.stop()
+
+    def _stop_audio(self):
+        self.speech.stop()
+        self.audio_changed(False)
+
+    def toggle_audio(self):
+        if self.speech.process is not None and self.speech.process.poll() is None:
+            self._stop_audio()
+        else:
+            self._hear_item()
+
+    def _hear_item(self):
+        item = self.items[self.gallery.active_index] if self.items and self.gallery.active_index is not None else None
+        if not item:
+            messagebox.showinfo("Audio", "No item is selected.", parent=self)
+            return
+        parts = [item.get("Item", ""), self.location.cget("text"), item.get("Description", "")]
+        route = route_for(self.here_text.get(), item)
+        if route is None:
+            parts.append("Directions are unavailable for this item.")
+        else:
+            parts.append(f"Starting at {route.points[0].name}, {FLOORS[route.points[0].floor].name}.")
+            for previous, point in zip(route.points, route.points[1:]):
+                if previous.floor != point.floor:
+                    parts.append(f"Take the elevator or stairs to {FLOORS[point.floor].name}.")
+                else:
+                    parts.append(f"Continue to {point.name}.")
+            parts.append("Look for this item in the room.")
+        try:
+            process = self.speech.speak(" ".join(part for part in parts if part))
+        except OSError:
+            messagebox.showerror("Audio", "Audio unavailable. Check the system speech engine.", parent=self)
+            return
+        self.audio_changed(True)
+        self.after(250, lambda: self._check_audio(process))
+
+    def _check_audio(self, process):
+        if self.speech.process is not process:
+            return
+        result = process.poll()
+        if result is None:
+            self.after(250, lambda: self._check_audio(process))
+        else:
+            self.speech.process = None
+            self.audio_changed(False)
+            if result != 0:
+                messagebox.showerror("Audio", "Audio unavailable. Check the system speech engine.", parent=self)
 
     def _update_directions(self, event=None):
         item = self.items[self.gallery.active_index] if self.items and self.gallery.active_index is not None else {}

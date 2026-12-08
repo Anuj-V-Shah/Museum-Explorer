@@ -4,6 +4,11 @@ import tkinter as tk
 
 language = "en"
 SPANISH = {
+    "Hear item and directions": "Escuchar la obra y las indicaciones",
+    "Stop audio": "Detener audio",
+    "No item is selected.": "No hay ninguna obra seleccionada.",
+    "Audio unavailable. Check the system speech engine.": "Audio no disponible. Comprueba el sistema de voz del equipo.",
+    "Playing audio. Item information is in English.": "Reproduciendo audio. La información de la obra está en inglés.",
     "Image unavailable": "Imagen no disponible",
     "Exit museum": "Salir del museo",
     "Transit": "Transporte", "Destination from the Morgan": "Destino desde el Morgan",

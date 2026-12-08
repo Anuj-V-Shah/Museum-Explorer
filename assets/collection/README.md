@@ -28,6 +28,48 @@ vary by jurisdiction.
 - `male-donor.jpg`: Hans Memling, *Kneeling Male Donor with St. William of Maleval*.
   [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hans_Memling_011.jpg),
   sourced from the Yorck Project.
+- `caravaggio-boy-with-fruit.jpeg`: Caravaggio, *Boy with a Basket of Fruit*.
+  Image supplied by the user; source and rights information were not provided.
+- `study-for-dead-christ.jpeg`: *Study for the Dead Christ*. Image supplied by
+  the user; source and rights information were not provided.
+- `sketching-among-the-ruins.jpeg`: *Sketching among the Ruins*. Image supplied
+  by the user; source and rights information were not provided.
+- `hujar-contact.jpeg`: *Hujar:Contact*. Image supplied by the user; source and
+  rights information were not provided.
+- `graphic-devotions.jpeg`: *Graphic Devotions: Late Medieval European Blockbooks*.
+  Image supplied by the user; source and rights information were not provided.
+- `rembrandts-lions.jpeg`: *Rembrandt’s Lions: Art and Exile in the Dutch Republic*.
+  Image supplied by the user; source and rights information were not provided.
+- `fantasy-and-reality.jpeg`: *Fantasy and Reality: The Art of Johan Tobias Sergel*.
+  Image supplied by the user; source and rights information were not provided.
+- `christmas-carol-manuscript.jpeg`: *A Christmas Carol manuscript*. Image supplied
+  by the user; source and rights information were not provided.
+- `sol-lewitt-wall-drawing-552d.jpeg`: *Sol LeWitt’s Wall Drawing 552D*. Image
+  supplied by the user; source and rights information were not provided.
+- `the-faun.jpeg`: *The Faun*. Image supplied by the user; source and rights
+  information were not provided.
+- `st-jerome-reading.jpeg`: *St. Jerome Reading in an Italian Landscape*. Image
+  supplied by the user; source and rights information were not provided.
+- `maple-leaf-rag.jpeg`: *Maple Leaf Rag sheet music*. Image supplied by the
+  user; source and rights information were not provided.
+- `ars-moriendi-blockbook.jpeg`: *Ars moriendi blockbook*. Image supplied by the
+  user; source and rights information were not provided.
+- `bust-of-the-christ-child.jpeg`: *Bust of the Christ Child*. Image supplied by
+  the user; source and rights information were not provided.
+- `virgin-child-dominic-barbara.jpeg`: *Virgin and Child with Saints Dominic and
+  Barbara*. Image supplied by the user; source and rights information were not provided.
+- `portrait-knight-of-malta.jpeg`: *Portrait of a Knight of Malta*. Image supplied
+  by the user; source and rights information were not provided.
+- `ragtime-cakewalk.jpeg`: *Ragtime: Cakewalk in Pianoland*. Image supplied by the
+  user; source and rights information were not provided.
+- `come-together.jpeg`: *Come Together: 3,000 Years of Stories and Storytelling*.
+  Image supplied by the user; source and rights information were not provided.
+- `bellini-pieta-restored.jpeg`: *Giovanni Bellini’s Pietà Restored*. Image supplied
+  by the user; source and rights information were not provided.
+- `friends-who-came-to-see-me.png`: *Friends Who Came to See Me: Drawings from
+  John Ashbery’s Collection*. Image supplied by the user; source and rights information were not provided.
+- `thoreau-journal-notebook.jpeg`: *Henry David Thoreau journal notebook*. Image
+  supplied by the user; source and rights information were not provided.
 
 Wikimedia Commons identifies the paintings and manuscript page as faithful reproductions
 of two-dimensional public-domain artwork, and public domain in the United States.

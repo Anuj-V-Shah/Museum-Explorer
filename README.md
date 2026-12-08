@@ -1,6 +1,6 @@
 # Museum Explorer
 
-Museum Explorer is a software engineering class project designed to help address visitor accessibility at the Morgan Library & Museum. It explores the possibilities of Python's Tkinter GUI through an interactive kiosk for browsing the collection, exploring public floors, and finding transit routes. Features include high-contrast display, Spanish interface text, and keyboard navigation for the floor tour.
+Museum Explorer is a software engineering class project designed to help address visitor accessibility at the Morgan Library & Museum. It explores the possibilities of Python's Tkinter GUI through an interactive kiosk for browsing the collection, exploring public floors, and finding transit routes. Features include spoken item information and directions for visitors with visual impairments, high-contrast display, Spanish interface text, and keyboard navigation for the floor tour.
 
 ## Screenshots
 
@@ -8,7 +8,7 @@ Museum Explorer is a software engineering class project designed to help address
 
 ![Visitor login screen with a personalized visitor pass](docs/screenshots/login.png)
 
-**Collection explorer** — browse artwork, search by name, and get directions to an item.
+**Collection explorer** — browse artwork, search by name, get directions, and use the header's sound button to hear item information and directions.
 
 ![Collection explorer displaying artwork and visitor directions](docs/screenshots/collection-explore.png)
 
@@ -74,7 +74,8 @@ You can also run `museum_kiosk/museum_explorer.py` directly from your IDE.
 ## Using the kiosk
 
 - Enter a name as a visitor to browse or search the collection. Select a starting location and use **Show directions** for a schematic route to an available item.
-- Some collection records have artwork images; records without a verified image show an unavailable placeholder. See [image credits](assets/collection/README.md).
+- Use the circular speaker button in the header (or press **F8**) to hear the current item and its route; activate it again to stop. Item information is spoken in English. Speech uses the computer's system voice; Linux requires `espeak-ng` or `espeak`.
+- The current collection records have images; records without an assigned image show an unavailable placeholder. See [image credits](assets/collection/README.md).
 - Open **Floors** to explore the campus and its rooms. Scroll, use the arrow keys, or use the timeline. After five seconds of inactivity the tour moves automatically.
 - Open **Transit** for routes from the Morgan to selected destinations. **High contrast** changes the display theme, and **Español** switches supported interface text to Spanish. Collection records and some filters remain in English.
 - **Exit museum** ends the visitor session, plays the closing animation, and returns the kiosk to its entry screen.

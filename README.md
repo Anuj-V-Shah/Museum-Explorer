@@ -4,9 +4,7 @@ Museum Explorer is a software engineering class project designed to help address
 
 ## Screenshots
 
-**Visitor login** — enter a name to create a visitor pass and explore the collection.
-
-![Visitor login screen with a personalized visitor pass](docs/screenshots/login.png)
+**Welcome screen** — visitors can start exploring without entering a name; employees can sign in to manage the collection.
 
 **Collection explorer** — browse artwork, search by name, get directions, and use the header's sound button to hear item information and directions.
 
@@ -73,10 +71,11 @@ You can also run `museum_kiosk/museum_explorer.py` directly from your IDE.
 
 ## Using the kiosk
 
-- Enter a name as a visitor to browse or search the collection. Select a starting location and use **Show directions** for a schematic route to an available item.
+- Select **Explore collection** to browse or search without signing in. Select a starting location and use **Show directions** for a schematic route to an available item.
+- Select **Browse by location** from the collection or Floors screen. Choose a room on the model or from the room list to see its floor and items. Select an item to preview its image and description, open it in the collection, or get directions.
 - Use the circular speaker button in the header (or press **F8**) to hear the current item and its route; activate it again to stop. Item information is spoken in English. Speech uses the computer's system voice; Linux requires `espeak-ng` or `espeak`.
 - The current collection records have images; records without an assigned image show an unavailable placeholder. See [image credits](assets/collection/README.md).
-- Open **Floors** to explore the campus and its rooms. Scroll, use the arrow keys, or use the timeline. After five seconds of inactivity the tour moves automatically.
+- Open **Floors** to explore the campus and its rooms. Scroll, use the arrow keys, or use the timeline. The regular tour moves automatically after five seconds of inactivity; location browsing stays on the selected room.
 - Open **Transit** for routes from the Morgan to selected destinations. **High contrast** changes the display theme, and **Español** switches supported interface text to Spanish. Collection records and some filters remain in English.
 - **Exit museum** ends the visitor session, plays the closing animation, and returns the kiosk to its entry screen.
 

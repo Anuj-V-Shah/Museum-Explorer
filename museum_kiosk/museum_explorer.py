@@ -117,7 +117,8 @@ class MuseumApp:
         self.time = ttk.Label(clock, style="ClockTime.TLabel")
         self.time.pack(anchor="e")
         header.bind("<Configure>", self._fit_header)
-        ttk.Frame(root, height=1, style="Rule.TFrame").pack(fill="x")
+        self.header_rule = ttk.Frame(root, height=1, style="Rule.TFrame")
+        self.header_rule.pack(fill="x")
 
     def _draw_audio_button(self):
         size = self.styles.px(36)
@@ -182,8 +183,7 @@ class MuseumApp:
         self.apply_theme()
         self._resize_logo()
         self._draw_audio_button()
-        self.content.configure(padding=(self.styles.px(38), self.styles.px(26),
-                                        self.styles.px(38), self.styles.px(34)))
+        self._set_content_padding(self.visitor_page is not None)
         self.header.configure(padding=(self.styles.px(24 if self.compact_header else 38),
                                        self.styles.px(17)))
         for button in (self.floors_button, self.directions_button, self.theme_button):
@@ -268,12 +268,29 @@ class MuseumApp:
         self.visitor_page = None
         self.collection_page = None
 
+    def _set_content_padding(self, full_width=False):
+        side = 0 if full_width else self.styles.px(38)
+        self.content.configure(padding=(side, self.styles.px(26), side, self.styles.px(34)))
+
     def show_directions(self):
         self._show_guide(DirectionsPage, self.directions_button, DirectionsPage.focus_route)
 
     def show_floors(self):
         self._show_guide(FloorsPage, self.floors_button, FloorsPage.focus_model)
         self.guide_page.clear_route()
+
+    def browse_by_location(self):
+        self._show_guide(FloorsPage, self.floors_button, FloorsPage.focus_model)
+        self.guide_page.start_browse(self.collection, self._open_browse_item, self._route_browse_item)
+
+    def _open_browse_item(self, item):
+        self.close_guide()
+        self.visitor_page.all_items = self.collection.read_items()
+        self.visitor_page._show_match(item)
+
+    def _route_browse_item(self, item):
+        self._open_browse_item(item)
+        self.visitor_page._open_route()
 
     def show_item_route(self, start, item):
         self._show_guide(FloorsPage, self.floors_button, FloorsPage.focus_model)
@@ -291,6 +308,8 @@ class MuseumApp:
             else:
                 self.guide_page.destroy()
             self.guide_page = page_type(self.root, self.styles, self.theme, self.close_guide)
+            if isinstance(self.guide_page, FloorsPage) and self.visitor_page is not None:
+                self.guide_page.configure_browse(self.collection, self._open_browse_item, self._route_browse_item)
             self.guide_page.pack(fill="both", expand=True)
             self.guide_page.set_scale(self.styles)
         focus(self.guide_page)
@@ -305,7 +324,8 @@ class MuseumApp:
         if target is None or not target.winfo_exists():
             target = (self.visitor_page.entry if self.visitor_page is not None else
                       self.collection_page.filter_entry if self.collection_page is not None else
-                      self.login_page.name_entry)
+                      self.login_page.name_entry if self.login_page.role == "Employee" else
+                      self.login_page.continue_button)
         target.focus_set()
         self.guide_previous_focus = None
 
@@ -314,9 +334,14 @@ class MuseumApp:
             self.close_guide()
 
     def show_home(self, role="Visitor"):
+        self.header.pack_forget()
+        self.header_rule.pack_forget()
         self.exit_button.grid_remove()
-        self.clock.grid()
+        self.clock.grid_remove()
+        self.brand.grid_remove()
+        self.menu.grid_remove()
         self.clear_page()
+        self._set_content_padding()
         self.login_page = LoginPage(
             self.content, self.styles, self.theme, self.show_search, self.sign_in_employee, role
         )
@@ -333,9 +358,13 @@ class MuseumApp:
         self.show_collection(employee.upper())
 
     def show_collection(self, name):
+        self._show_header()
         self.clock.grid_remove()
+        self.brand.grid()
+        self.menu.grid()
         self.exit_button.grid_remove()
         self.clear_page()
+        self._set_content_padding()
         ttk.Button(self.content, text="← Sign out", command=lambda: self.show_home("Employee")).pack(anchor="w")
         self.collection_page = CollectionPage(
             self.content, self.collection, name, self.styles.body_font, self.theme
@@ -343,17 +372,25 @@ class MuseumApp:
         self.collection_page.pack(fill="both", expand=True, pady=(12, 0))
         self.collection_page.set_scale(self.styles)
 
-    def show_search(self, name):
+    def show_search(self):
+        self._show_header()
         self.clock.grid_remove()
+        self.brand.grid()
+        self.menu.grid()
         self.exit_button.grid(row=0, column=2, sticky="e")
         self.clear_page()
+        self._set_content_padding(full_width=True)
         self.visitor_page = VisitorPage(
-            self.content, self.collection, name, self.styles, self.theme, self.end_visit,
-            self.show_item_route, self._audio_changed,
+            self.content, self.collection, self.styles, self.theme, self.end_visit,
+            self.show_item_route, self._audio_changed, self.browse_by_location,
         )
         self.audio_button.pack(side="left", padx=(self.styles.px(12), 0))
         self.visitor_page.pack(fill="both", expand=True)
         self.visitor_page.set_scale(self.styles)
+
+    def _show_header(self):
+        self.header.pack(fill="x", before=self.content)
+        self.header_rule.pack(fill="x", before=self.content)
 
     def end_visit(self):
         """Play a short interlude before the next visitor uses the kiosk."""

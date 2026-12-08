@@ -3,9 +3,11 @@
 import math
 import time
 import tkinter as tk
+import csv
 from dataclasses import dataclass
 from tkinter import ttk
 
+from PIL import Image, ImageOps, ImageTk
 from museum_kiosk.museum_floors import (
     BUILDINGS, CENTRAL_PAVILION, EAST_WING, FLOORS, GLAZED_LINK, ROAD, SITE,
     WEST_WING, rectangle,
@@ -118,6 +120,11 @@ class FloorsPage(ttk.Frame):
         self.tick_time = 0.0
         self.animation = None
         self.route = None
+        self.browsing = False
+        self.browse_collection = None
+        self.open_item = None
+        self.browse_items = []
+        self.room_names = {f"{floor.name} · {room.name}": room.name for floor in FLOORS for room in floor.rooms}
         self.route_step = 0
         self.route_scroll = 0.0
         self.last_route_scroll = 0.0
@@ -127,7 +134,7 @@ class FloorsPage(ttk.Frame):
         self.idle_timer = None
 
         header = ttk.Frame(self)
-        header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
+        header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
         header.columnconfigure(0, weight=1)
         self.header_title = ttk.Label(header, text="Explore the museum",
                                       font=(styles.heading_font[0], -35))
@@ -137,9 +144,39 @@ class FloorsPage(ttk.Frame):
             style="Muted.TLabel")
         self.header_hint.grid(row=1, column=0, sticky="w")
         ttk.Button(header, text="← Back", command=go_back).grid(row=0, column=1, rowspan=2, sticky="e")
+        self.browse_start_button = ttk.Button(header, text="Browse by location", command=self._start_configured_browse)
+        self.browse_start_button.grid(row=0, column=2, rowspan=2, padx=(8, 0))
+        self.browse_start_button.grid_remove()
 
         self.model = CampusModel(self, styles, self.move_to, self._step_route)
         self.model.grid(row=1, column=0, sticky="nsew")
+        self.model.select_room = self._select_room_from_map
+        self.browse_panel = ttk.Frame(self, padding=(16, 8))
+        self.browse_panel.grid(row=1, column=1, sticky="nsew")
+        self.browse_panel.grid_remove()
+        ttk.Label(self.browse_panel, text="Select a room", style="Field.Panel.TLabel").pack(anchor="w")
+        self.room_choice = ttk.Combobox(self.browse_panel, state="readonly", width=29,
+                                        values=tuple(self.room_names))
+        self.room_choice.pack(fill="x", pady=(4, 12))
+        self.room_choice.bind("<<ComboboxSelected>>", self._choose_room)
+        ttk.Label(self.browse_panel, text="Items in this room", style="Field.Panel.TLabel").pack(anchor="w")
+        self.room_list = tk.Listbox(self.browse_panel, height=6, width=29, exportselection=False)
+        self.room_list.pack(fill="both", expand=True, pady=(4, 8))
+        self.room_list.bind("<<ListboxSelect>>", self._choose_item)
+        self.room_list.bind("<Double-Button-1>", lambda event: self._open_selected())
+        self.room_list.bind("<Return>", lambda event: self._open_selected())
+        self.room_status = ttk.Label(self.browse_panel, wraplength=240, justify="left")
+        self.room_status.pack(anchor="w")
+        self.item_image = ttk.Label(self.browse_panel)
+        self.item_image.pack(anchor="w", pady=(8, 0))
+        self.item_description = ttk.Label(self.browse_panel, wraplength=240, justify="left")
+        self.item_description.pack(anchor="w", pady=(8, 0))
+        self.open_button = ttk.Button(self.browse_panel, text="Open item", command=self._open_selected)
+        self.open_button.pack(anchor="w", pady=(8, 0))
+        self.open_button.state(["disabled"])
+        self.item_route_button = ttk.Button(self.browse_panel, text="Show directions", command=self._route_selected)
+        self.item_route_button.pack(anchor="w", pady=(4, 0))
+        self.item_route_button.state(["disabled"])
         self._bind_controls(self)
         self.set_theme(theme)
         self.idle_timer = self.after(AUTO_FRAME_MS, self._idle_tick)
@@ -156,7 +193,8 @@ class FloorsPage(ttk.Frame):
         widget.bind("<Home>", lambda event: self._jump_to_end(False))
         widget.bind("<End>", lambda event: self._jump_to_end(True))
         for child in widget.winfo_children():
-            self._bind_controls(child)
+            if child is not self.browse_panel:
+                self._bind_controls(child)
 
     def _record_activity(self, event=None):
         self.last_activity = time.monotonic()
@@ -166,7 +204,7 @@ class FloorsPage(ttk.Frame):
         now = time.monotonic()
         elapsed = max(0.0, now - max(self.last_idle_tick, self.last_activity + IDLE_SECONDS))
         self.last_idle_tick = now
-        if (elapsed and self.winfo_viewable() and self.route is None and not self.model.dragging
+        if (elapsed and self.winfo_viewable() and self.route is None and not self.browsing and not self.model.dragging
                 and self.position < LAST_STOP):
             if self.animation is not None:
                 self.after_cancel(self.animation)
@@ -195,6 +233,7 @@ class FloorsPage(ttk.Frame):
         self.model.focus_set()
 
     def set_route(self, start, item):
+        self.end_browse()
         self._record_activity()
         self.route = route_for(start, item)
         if self.route is None:
@@ -213,6 +252,7 @@ class FloorsPage(ttk.Frame):
         self.model.show(self.position)
 
     def clear_route(self):
+        self.end_browse()
         self._record_activity()
         self.route = None
         if self.animation is not None:
@@ -223,6 +263,109 @@ class FloorsPage(ttk.Frame):
         self.header_hint.grid()
         self.model.set_route(None, 0)
         self.model.show(self.position)
+
+    def configure_browse(self, collection, open_item, show_directions):
+        self.browse_collection, self.open_item, self.browse_directions = collection, open_item, show_directions
+        self.browse_start_button.grid()
+
+    def _start_configured_browse(self):
+        self.start_browse(self.browse_collection, self.open_item, self.browse_directions)
+
+    def start_browse(self, collection, open_item, show_directions):
+        self.clear_route()
+        self.configure_browse(collection, open_item, show_directions)
+        self.browse_start_button.grid_remove()
+        self.browsing = True
+        self.model.browsing = True
+        self.header_title.configure(text="Browse by location")
+        self.header_hint.configure(text="Select a room to see what’s inside.")
+        self.browse_panel.grid()
+        self.room_choice.set("")
+        self.room_list.delete(0, "end")
+        self.room_status.configure(text="")
+        self.item_description.configure(text="")
+        self.item_image.configure(image="")
+        self.open_button.state(["disabled"])
+        self.item_route_button.state(["disabled"])
+        self.position = self.target = float(CHAPTER_STARTS[1])
+        self.model.show(self.position)
+        self.room_choice.focus_set()
+
+    def end_browse(self):
+        self.browsing = False
+        self.model.browsing = False
+        self.browse_panel.grid_remove()
+        if self.browse_collection is not None:
+            self.browse_start_button.grid()
+        self.header_hint.configure(text="Scroll or use ↑ and ↓ to explore.")
+
+    def _select_room_from_map(self, name):
+        if not self.browsing:
+            return
+        key = next((key for key, room in self.room_names.items() if room == name), None)
+        if key:
+            self.room_choice.set(key)
+            self._choose_room()
+
+    def _choose_room(self, event=None):
+        name = self.room_names.get(self.room_choice.get())
+        if not name:
+            return
+        try:
+            self.browse_items = [item for item in self.browse_collection.read_items() if item["Location"] == name]
+        except (OSError, UnicodeError, csv.Error):
+            self.browse_items = []
+            self.room_status.configure(text="Could not read museum.csv.")
+        else:
+            self.room_status.configure(text="" if self.browse_items else "No items in this room.")
+        self.room_list.delete(0, "end")
+        for item in self.browse_items:
+            self.room_list.insert("end", item["Item"])
+        self.item_description.configure(text="")
+        self.item_image.configure(image="")
+        self.open_button.state(["disabled"])
+        self.item_route_button.state(["disabled"])
+        stop = next((i for i, entry in enumerate(TOUR) if entry.room is not None
+                     and FLOORS[entry.chapter.floor].rooms[entry.room].name == name), None)
+        if stop is not None:
+            if self.animation is not None:
+                self.after_cancel(self.animation)
+                self.animation = None
+            self.position = self.target = float(stop)
+            self.model.show(self.position)
+
+    def _choose_item(self, event=None):
+        selected = self.room_list.curselection()
+        if not selected:
+            return
+        item = self.browse_items[selected[0]]
+        self.item_description.configure(text=item.get("Description", ""))
+        self.item_image.configure(image="")
+        from museum_kiosk.pages.visitor_page import COLLECTION_IMAGES, IMAGE_DIR
+        filename = COLLECTION_IMAGES.get(item["Item"])
+        if filename:
+            try:
+                with Image.open(IMAGE_DIR / filename) as image:
+                    preview = ImageOps.exif_transpose(image).convert("RGB")
+                    preview.thumbnail((180, 120), Image.Resampling.LANCZOS)
+                self.room_photo = ImageTk.PhotoImage(preview, master=self)
+                self.item_image.configure(image=self.room_photo)
+            except (OSError, ValueError):
+                pass
+        self.open_button.state(["!disabled"])
+        available = route_for("Gilbert Court · Floor 1", item) is not None
+        self.item_route_button.state(["!disabled"] if available else ["disabled"])
+
+    def _open_selected(self):
+        selected = self.room_list.curselection()
+        if selected and self.open_item is not None:
+            self.open_item(self.browse_items[selected[0]])
+        return "break"
+
+    def _route_selected(self):
+        selected = self.room_list.curselection()
+        if selected:
+            self.browse_directions(self.browse_items[selected[0]])
 
     def _step_route(self, change):
         if self.route is None:
@@ -303,6 +446,8 @@ class CampusModel(TranslatedCanvas):
         self.position = 0.0
         self.route = None
         self.route_step = 0
+        self.browsing = False
+        self.select_room = None
         self.dragging = False
         self.touch_start_y = None
         self.bind("<Configure>", self._draw)
@@ -332,7 +477,8 @@ class CampusModel(TranslatedCanvas):
 
     def _hover(self, event):
         cursor = "" if self.route is not None else (
-            "hand2" if (self._chapter_link() or self._on_track(event.x, event.y)) else "")
+            "hand2" if (self._chapter_link() or self._on_track(event.x, event.y)
+                        or (self.browsing and self._room_at(event.x, event.y))) else "")
         if self.cget("cursor") != cursor:
             self.configure(cursor=cursor)
 
@@ -349,9 +495,24 @@ class CampusModel(TranslatedCanvas):
             self.dragging = True
             self._drag(event)
             return
+        room = self._room_at(event.x, event.y) if self.browsing else None
+        if room and self.select_room:
+            self.select_room(room)
+            return
         tag = self._chapter_link()
         if tag:
             self.move_to(int(tag.split(":")[1]))
+
+    def _room_at(self, x, y):
+        stop = TOUR[stop_index(self.position)]
+        if stop.chapter.floor is None:
+            return None
+        names = {room.name for room in FLOORS[stop.chapter.floor].rooms}
+        for item in reversed(self.find_overlapping(x, y, x, y)):
+            for tag in self.gettags(item):
+                if tag.startswith("room:") and tag[5:] in names:
+                    return tag[5:]
+        return None
 
     def _drag(self, event):
         if self.route is not None:
@@ -388,13 +549,31 @@ class CampusModel(TranslatedCanvas):
             for y in range(26, scene_bottom, 26):
                 self.create_line(panel, y, width, y, fill=self.colors["grid"])
 
-        if self.route is None:
+        if self.route is None and self.browsing and stop.chapter.floor is not None:
+            self._draw_browse_floor(scene, stop)
+        elif self.route is None:
             self._draw_model(scene)
         else:
             self._draw_route_model(scene)
         self._draw_panel(panel, scene_bottom, stop)
         if self.route is None:
             self._draw_timeline(width, height, stop)
+
+    def _draw_browse_floor(self, scene, stop):
+        index = stop.chapter.floor
+        floor = FLOORS[index]
+        bounds = [(x, y, -FLOOR_THICKNESS * side)
+                  for x, y in floor.outline for side in (0, 1)]
+        self._frame(scene, bounds, -0.68, 0.59, padding=(48, 48))
+        colors = self.colors
+        self._solid(floor.outline, 0, FLOOR_THICKNESS, colors["paper"], colors["base"], colors["edge"])
+        for outline in floor.spaces:
+            self._surface(outline, 0, "", colors["guide"])
+        for number, room in enumerate(floor.rooms):
+            color = ROOM_PALETTE[(index * 3 + number) % len(ROOM_PALETTE)]
+            if number == stop.room:
+                color = mix(color, colors["selected"], 0.6)
+            self._surface(room.outline, 0, color, colors["edge"], tags=(f"room:{room.name}",))
 
     def _draw_route_model(self, scene):
         colors = self.colors
@@ -668,7 +847,7 @@ class CampusModel(TranslatedCanvas):
             room_color = ROOM_PALETTE[(stop.chapter.floor * 3 + stop.room) % len(ROOM_PALETTE)]
             fill = mix(room_color, colors["selected"], strength)
             shape = tuple((x, blend(y, SECTION_Y, street)) for x, y in room.outline)
-            self._surface(shape, z, fill, colors["edge"])
+            self._surface(shape, z, fill, colors["edge"], tags=(f"room:{room.name}",))
             marker_x, marker_y = room.marker
             x, y = self._point(marker_x, blend(marker_y, SECTION_Y, street), z)
             radius = 5 * strength

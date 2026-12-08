@@ -67,7 +67,8 @@ LOCATION_GROUPS = {
 class VisitorPage(ttk.Frame):
     """Display the current item and let visitors jump to an item by name."""
 
-    def __init__(self, parent, collection, name, styles, theme, end_visit, show_route=None, audio_changed=None):
+    def __init__(self, parent, collection, styles, theme, end_visit, show_route=None, audio_changed=None,
+                 browse_location=None):
         super().__init__(parent)
         self.collection = collection
         self.show_route = show_route
@@ -85,21 +86,20 @@ class VisitorPage(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
 
-        navigation = ttk.Frame(self)
-        navigation.grid(row=0, column=0, sticky="ew")
-        self.welcome = ttk.Label(navigation, text=f"Welcome to the Morgan, {name}. Enjoy your visit!",
-                                 style="Muted.TLabel", wraplength=350)
-        self.welcome.pack(side="right")
-
         toolbar = ttk.Frame(self)
         self.toolbar = toolbar
-        toolbar.grid(row=1, column=0, sticky="ew", pady=(14, 12))
+        toolbar.grid(row=1, column=0, sticky="ew", padx=styles.px(38), pady=(14, 12))
         toolbar.columnconfigure(3, weight=1)
         self.collection_heading = ttk.Label(toolbar, text="Collection", style="Section.TLabel")
         self.collection_heading.grid(row=0, column=0, sticky="w")
-        self.category_box = ttk.Combobox(toolbar, textvariable=self.category_text, state="readonly",
-                                         style="Browse.TCombobox", font=styles.body_font, width=35)
-        self.category_box.grid(row=0, column=1, sticky="ew", padx=(18, 20))
+        self.category_group = ttk.Frame(toolbar)
+        self.category_group.columnconfigure(0, weight=1)
+        self.category_group.grid(row=0, column=1, sticky="ew", padx=(18, 20))
+        self.category_box = ttk.Combobox(self.category_group, textvariable=self.category_text, state="readonly",
+                                         style="Browse.TCombobox", font=styles.body_font, width=23)
+        self.category_box.grid(row=0, column=0, sticky="ew")
+        self.browse_button = ttk.Button(self.category_group, text="Browse by location", command=browse_location)
+        self.browse_button.grid(row=0, column=1, padx=(8, 0))
         self.category_box.bind("<<ComboboxSelected>>", self._filter_category)
         self.item_label = ttk.Label(toolbar, text="Item name")
         self.item_label.grid(row=0, column=2, padx=(16, 8))
@@ -131,7 +131,7 @@ class VisitorPage(ttk.Frame):
 
         caption = ttk.Frame(self, style="EntryDesk.TFrame", padding=(18, 10))
         self.caption = caption
-        caption.grid(row=3, column=0, sticky="ew")
+        caption.grid(row=3, column=0, sticky="ew", padx=styles.px(38))
         caption.columnconfigure(0, weight=1)
         self.title = ttk.Label(caption, style="Panel.TLabel", font=(styles.heading_font[0], -27))
         self.title.grid(row=0, column=0, sticky="w")
@@ -224,8 +224,8 @@ class VisitorPage(ttk.Frame):
         self.gallery._draw()
         self.title.configure(font=(styles.heading_font[0], -px(27)))
         self.caption.configure(padding=(px(18), px(10)))
-        self.toolbar.grid_configure(pady=(px(14), px(12)))
-        self.welcome.configure(wraplength=px(350))
+        self.caption.grid_configure(padx=px(38))
+        self.toolbar.grid_configure(padx=px(38), pady=(px(14), px(12)))
         self._fit_toolbar_width(self.toolbar.winfo_width())
         self._fit_route_bar_width(self.route_bar.winfo_width())
 
@@ -247,14 +247,14 @@ class VisitorPage(ttk.Frame):
         self.toolbar.columnconfigure(1, weight=1 if compact else 0)
         self.toolbar.columnconfigure(3, weight=0 if compact else 1)
         if compact:
-            self.category_box.grid_configure(row=0, column=1, columnspan=2, padx=(18, 0))
+            self.category_group.grid_configure(row=0, column=1, columnspan=2, padx=(18, 0))
             self.item_label.grid_configure(row=1, column=0, padx=(0, 8), pady=(8, 0))
             self.entry.grid_configure(row=1, column=1, columnspan=2, padx=(0, 8), pady=(8, 0))
             self.search_button.grid_configure(row=1, column=3, pady=(8, 0))
             self.suggestions.grid_configure(row=2, column=1, columnspan=3)
             self.search_message.grid_configure(row=3, column=0, columnspan=4)
         else:
-            self.category_box.grid_configure(row=0, column=1, columnspan=1, padx=(18, 20))
+            self.category_group.grid_configure(row=0, column=1, columnspan=1, padx=(18, 20))
             self.item_label.grid_configure(row=0, column=2, padx=(16, 8), pady=0)
             self.entry.grid_configure(row=0, column=3, columnspan=1, padx=(0, 8), pady=0)
             self.search_button.grid_configure(row=0, column=4, pady=0)

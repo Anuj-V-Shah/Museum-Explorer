@@ -4,6 +4,15 @@ import tkinter as tk
 
 language = "en"
 SPANISH = {
+    "Explore the collection and discover the museum.": "Explora la colección y descubre el museo.",
+    "Enter your employee name.": "Escribe tu nombre de empleado.",
+    "Welcome to the Morgan. Enjoy your visit!": "Te damos la bienvenida al Morgan. ¡Disfruta tu visita!",
+    "Browse by location": "Explorar por ubicación",
+    "Select a room to see what’s inside.": "Selecciona una sala para ver su contenido.",
+    "Select a room": "Selecciona una sala",
+    "Items in this room": "Obras en esta sala",
+    "No items in this room.": "No hay obras en esta sala.",
+    "Open item": "Abrir obra",
     "Hear item and directions": "Escuchar la obra y las indicaciones",
     "Stop audio": "Detener audio",
     "No item is selected.": "No hay ninguna obra seleccionada.",

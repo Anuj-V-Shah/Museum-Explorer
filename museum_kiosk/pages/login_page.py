@@ -5,6 +5,9 @@ import time
 import tkinter as tk
 from textwrap import wrap
 from tkinter import font, ttk
+from pathlib import Path
+
+from PIL import Image, ImageTk
 
 from museum_kiosk.museum_info import MUSEUM_NAME
 from museum_kiosk.museum_i18n import TranslatedCanvas, translate
@@ -23,7 +26,7 @@ MAX_HEADING_SIZE = 46
 
 
 class LoginPage(ttk.Frame):
-    """Collect a name for both passes and a password for employee access."""
+    """Welcome visitors and collect credentials for employee access."""
 
     def __init__(self, parent, styles, theme, visit, sign_in, role="Visitor"):
         super().__init__(parent)
@@ -49,11 +52,18 @@ class LoginPage(ttk.Frame):
         form.columnconfigure(0, weight=1)
 
         self.welcome_font = font.Font(self, family=styles.heading_font[0], size=-MAX_HEADING_SIZE)
+        self.measure_font = self.welcome_font.copy()
         self.heading_width = max(self.welcome_font.measure(line) for line in MUSEUM_NAME_LINES)
-        self.heading = ttk.Label(form, text="\n".join(MUSEUM_NAME_LINES), style="Panel.TLabel",
+        self.heading_group = ttk.Frame(form, style="EntryDesk.TFrame")
+        self.heading_group.grid(row=0, column=0, sticky="ew")
+        self.logo_image = Image.open(Path(__file__).resolve().parents[2] / "assets" / "morgan-ampersand.png")
+        self.logo = ttk.Label(self.heading_group, style="Panel.TLabel")
+        self.logo.pack(side="left", padx=(0, styles.px(12)))
+        self._resize_logo(styles)
+        self.heading = ttk.Label(self.heading_group, text="\n".join(MUSEUM_NAME_LINES), style="Panel.TLabel",
                                  font=self.welcome_font)
-        self.heading.grid(row=0, column=0, sticky="w")
-        form.bind("<Configure>", self._fit_heading)
+        self.heading.pack(side="left", anchor="w")
+        self.heading_group.bind("<Configure>", self._fit_heading)
         self.instructions = ttk.Label(form, style="Intro.Panel.TLabel", wraplength=255)
         self.instructions.grid(row=1, column=0, sticky="w", pady=(6, 12))
 
@@ -66,9 +76,8 @@ class LoginPage(ttk.Frame):
             button.grid(row=0, column=column, sticky="ew", padx=(0, 4) if column == 0 else (4, 0))
             self.role_buttons[option] = button
 
-        ttk.Label(form, text="Your name", style="Field.Panel.TLabel").grid(
-            row=3, column=0, sticky="w", pady=(0, 5)
-        )
+        self.name_label = ttk.Label(form, text="Your name", style="Field.Panel.TLabel")
+        self.name_label.grid(row=3, column=0, sticky="w", pady=(0, 5))
         self.name_entry = ttk.Entry(form, textvariable=self.name, font=styles.body_font, width=12)
         self.name_entry.grid(row=4, column=0, sticky="ew")
 
@@ -97,13 +106,22 @@ class LoginPage(ttk.Frame):
 
     def _fit_heading_width(self, width):
         maximum = round(MAX_HEADING_SIZE * self.display_scale)
-        size = max(1, min(maximum, (width - 4) * maximum // self.heading_width))
+        available = max(1, width - self.logo.winfo_reqwidth() - round(12 * self.display_scale) - 10)
+        self.measure_font.configure(size=-maximum)
+        measured = max(self.measure_font.measure(line) for line in MUSEUM_NAME_LINES)
+        size = max(1, min(maximum, available * maximum // max(1, measured)))
+        self.measure_font.configure(size=-size)
+        while size > 1 and max(self.measure_font.measure(line) for line in MUSEUM_NAME_LINES) > available:
+            size -= 1
+            self.measure_font.configure(size=-size)
         if self.welcome_font.cget("size") != -size:
             self.welcome_font.configure(size=-size)
             self.heading.configure(font=self.welcome_font)
 
     def set_scale(self, styles):
         self.display_scale = styles.scale
+        self._resize_logo(styles)
+        self.logo.pack_configure(padx=(0, styles.px(12)))
         self.panel.configure(padding=(styles.px(32), styles.px(16)))
         self.name_entry.configure(font=styles.body_font)
         self.password_entry.configure(font=styles.body_font)
@@ -113,29 +131,39 @@ class LoginPage(ttk.Frame):
         self.badge._draw_stage()
         self._fit_heading_width(self.heading.master.winfo_width())
 
+    def _resize_logo(self, styles):
+        size = styles.px(46)
+        self.logo_photo = ImageTk.PhotoImage(self.logo_image.resize((size, size), Image.Resampling.LANCZOS), master=self)
+        self.logo.configure(image=self.logo_photo)
+
     def select_role(self, role):
         if self.role == role:
-            self.name_entry.focus_set()
+            (self.name_entry if role == "Employee" else self.continue_button).focus_set()
             return
         self.role = role
         employee = role == "Employee"
         for option, button in self.role_buttons.items():
             button.configure(style="Selected.Pass.TButton" if option == role else "Pass.TButton")
         if employee:
+            self.name_label.grid()
+            self.name_entry.grid()
             self.password_label.grid()
             self.password_entry.grid()
         else:
+            self.name_label.grid_remove()
+            self.name_entry.grid_remove()
             self.password_label.grid_remove()
             self.password_entry.grid_remove()
+            self.name.set("")
         self.password.set("")
         self.instructions.configure(text=(
             "Manage the museum collection."
-            if employee else "Make a visitor pass and explore the collection."
+            if employee else "Explore the collection and discover the museum."
         ))
         self.continue_button.configure(text="Sign in  →" if employee else "Explore collection  →")
         self.badge.set_pass(role, self.name.get())
         self.badge.nudge(0.75 if employee else -0.75)
-        self.name_entry.focus_set()
+        (self.name_entry if employee else self.continue_button).focus_set()
 
     def set_theme(self, theme):
         self.badge.set_theme(theme)
@@ -154,13 +182,14 @@ class LoginPage(ttk.Frame):
         self.status.set("")
 
     def _submit(self, event=None):
+        if self.role == "Visitor":
+            self.visit()
+            return "break"
         name = self.name.get().strip()
         password = self.password.get()
         if not name:
-            self.status.set(translate("Enter your name to make your pass."))
+            self.status.set(translate("Enter your employee name."))
             self.name_entry.focus_set()
-        elif self.role == "Visitor":
-            self.visit(name)
         elif not password:
             if event is not None and event.widget is self.name_entry:
                 self.password_entry.focus_set()
@@ -231,7 +260,7 @@ class BadgeCanvas(TranslatedCanvas):
         self.velocity += velocity
 
     def _fit_name(self):
-        name = self.name or "Your name"
+        name = self.name or ("VISITOR" if self.role == "Visitor" else "Your name")
         name_font = self.fonts["name"]
         line_width = 178 * self.scale
         for size in (39, 34, 29, 24, 20):
@@ -318,9 +347,6 @@ class BadgeCanvas(TranslatedCanvas):
             self.create_oval(center_x - r, center_y - r, center_x + r, center_y + r,
                              outline=line, width=1, tags="stage")
 
-        self.fonts["hint"].configure(size=-max(11, round(13 * self.scale)))
-        self.create_text(center_x, height - max(16, 24 * self.scale), text="Drag the badge or press Space",
-                         fill=ink, font=self.fonts["hint"], tags="stage")
         if self.focus_get() == self:
             self.create_rectangle(2, 2, width - 2, height - 2, outline=ink, width=2, tags="stage")
         for key, size in (("brand", 13), ("role", 11)):

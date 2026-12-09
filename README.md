@@ -86,7 +86,7 @@ python -m museum_kiosk.museum_employees "Name"
 
 Enter the password when prompted, then enter it again to confirm. Nothing appears while you type the password. Open the app, select **Employee**, and sign in with the name and password. Names are not case-sensitive; passwords are case-sensitive. To reset a password, run the same command with the existing employee's name.
 
-Accounts are stored locally in `data/employees.csv` as salted password hashes. Each copy of the app has its own account file. That file is tracked in this repository; avoid committing real employee records or password hashes.
+Accounts are stored in `data/employees.csv` as salted password hashes.
 
 ## Project layout
 

@@ -74,16 +74,16 @@ The app runs as a desktop window; an internet connection is only needed when ope
 
 Collection data is stored in `data/museum.csv`. Employees can sign in to manage the collection.
 
-To create an employee account, open a terminal in the project folder and run the command below, replacing `Jane Smith` with the employee's name:
+To create an employee account, open a terminal in the project folder and run the command below, replacing `Your Name` with the employee's name:
 
 ```sh
-python3 -m museum_kiosk.museum_employees "Jane Smith"
+python3 -m museum_kiosk.museum_employees "Name"
 ```
 
 On Windows, use `python` instead of `python3` if needed:
 
 ```powershell
-python -m museum_kiosk.museum_employees "Jane Smith"
+python -m museum_kiosk.museum_employees "Name"
 ```
 
 Enter the password when prompted, then enter it again to confirm. Nothing appears while you type the password. Open the app, select **Employee**, and sign in with the name and password. Names are not case-sensitive; passwords are case-sensitive. To reset a password, run the same command with the existing employee's name.

@@ -4,9 +4,6 @@ Museum Explorer is a software engineering class project designed to help address
 
 ## Screenshots
 
-**Welcome screen** — visitors can start exploring; employees can sign in to manage the collection.
-
-![Welcome screen with a visitor pass](docs/screenshots/login.png)
 
 **Collection explorer** — browse artwork, search, and open directions.
 
@@ -16,11 +13,8 @@ Museum Explorer is a software engineering class project designed to help address
 
 ![Directions popup showing the item location and the visitor's starting point](docs/screenshots/directions-popup.png)
 
-**Directions** — follow a route between museum floors.
 
-![Directions from the lower level to an item on the first floor](docs/screenshots/directions-english.png)
-
-**Spanish interface** — search the collection and view directions with the interface in Spanish. Searches match the item titles stored in the collection.
+**Directions Spanish interface** — search the collection and view directions with the interface in Spanish. Searches match the item titles stored in the collection.
 
 ![Directions displayed in Spanish across three museum floors](docs/screenshots/directions-spanish.png)
 
@@ -65,7 +59,6 @@ python museum.py
 
 The app runs as a desktop window; an internet connection is only needed when opening Google Maps.
 
-You can also run `museum_kiosk/museum_explorer.py` directly from your IDE.
 
 ## Using the kiosk
 
@@ -79,13 +72,23 @@ You can also run `museum_kiosk/museum_explorer.py` directly from your IDE.
 
 ## Collection and employee access
 
-Collection data is stored in `data/museum.csv`. Employees can sign in to manage the collection. To add an employee or reset a password, run:
+Collection data is stored in `data/museum.csv`. Employees can sign in to manage the collection.
+
+To create an employee account, open a terminal in the project folder and run the command below, replacing `Jane Smith` with the employee's name:
 
 ```sh
-python3 -m museum_kiosk.museum_employees "Employee Name"
+python3 -m museum_kiosk.museum_employees "Jane Smith"
 ```
 
-The command prompts for a password and stores a salted password hash in `data/employees.csv`. That file is tracked in this repository; avoid committing real employee records or password hashes. The map data is in `data/museum_map.json`, and the museum artwork and branding are in `assets/`.
+On Windows, use `python` instead of `python3` if needed:
+
+```powershell
+python -m museum_kiosk.museum_employees "Jane Smith"
+```
+
+Enter the password when prompted, then enter it again to confirm. Nothing appears while you type the password. Open the app, select **Employee**, and sign in with the name and password. Names are not case-sensitive; passwords are case-sensitive. To reset a password, run the same command with the existing employee's name.
+
+Accounts are stored locally in `data/employees.csv` as salted password hashes. Each copy of the app has its own account file. That file is tracked in this repository; avoid committing real employee records or password hashes. The map data is in `data/museum_map.json`, and the museum artwork and branding are in `assets/`.
 
 ## Project layout
 

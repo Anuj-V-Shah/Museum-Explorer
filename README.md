@@ -65,7 +65,7 @@ The app runs as a desktop window; an internet connection is only needed when ope
 - Select **Explore collection** to browse or search without signing in. Select a starting location and use **Show directions** for a schematic route to an available item.
 - Select **Browse by location** from the collection or Floors screen. Choose a room on the model or from the room list to see its floor and items. Select an item to preview its image and description, open it in the collection, or get directions.
 - Use the circular speaker button in the header (or press **F8**) to hear the current item and its route; activate it again to stop. Item information is spoken in English. Speech uses the computer's system voice; Linux requires `espeak-ng` or `espeak`.
-- The current collection records have images; records without an assigned image show an unavailable placeholder. See [image credits](assets/collection/README.md).
+- The current collection records have images; records without an assigned image show an unavailable placeholder.
 - Open **Floors** to explore the campus and its rooms. Scroll, use the arrow keys, or use the timeline. The regular tour moves automatically after five seconds of inactivity; location browsing stays on the selected room.
 - Open **Transit** for routes from the Morgan to selected destinations. **High contrast** changes the display theme, and **Español** switches supported interface text to Spanish. Collection records and some filters remain in English.
 - **Exit museum** ends the visitor session, plays the closing animation, and returns the kiosk to its entry screen.
@@ -88,7 +88,7 @@ python -m museum_kiosk.museum_employees "Name"
 
 Enter the password when prompted, then enter it again to confirm. Nothing appears while you type the password. Open the app, select **Employee**, and sign in with the name and password. Names are not case-sensitive; passwords are case-sensitive. To reset a password, run the same command with the existing employee's name.
 
-Accounts are stored locally in `data/employees.csv` as salted password hashes. Each copy of the app has its own account file. That file is tracked in this repository; avoid committing real employee records or password hashes. The map data is in `data/museum_map.json`, and the museum artwork and branding are in `assets/`.
+Accounts are stored locally in `data/employees.csv` as salted password hashes. Each copy of the app has its own account file. That file is tracked in this repository; avoid committing real employee records or password hashes.
 
 ## Project layout
 

@@ -20,6 +20,10 @@ Museum Explorer is a software engineering class project designed to help address
 
 ![Directions from the lower level to an item on the first floor](docs/screenshots/directions-english.png)
 
+**Spanish interface** — search the collection and view directions with the interface in Spanish. Searches match the item titles stored in the collection.
+
+![Directions displayed in Spanish across three museum floors](docs/screenshots/directions-spanish.png)
+
 **Browse by location** — select a floor and room, shown here in high contrast.
 
 ![Browse by location with the high-contrast theme](docs/screenshots/browse-high-contrast.png)

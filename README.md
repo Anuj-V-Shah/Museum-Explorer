@@ -5,20 +5,20 @@ Museum Explorer is a software engineering class project designed to help address
 ## Screenshots
 
 
-**Collection explorer** — browse artwork, search, and open directions.
+**Collection Explorer** — Browse artwork, Search items, and Open directions.
 
 ![Collection explorer with artwork and a directions button](docs/screenshots/collection-explore.png)
 
-**Directions popup** — see the item's location and choose a starting point.
+**Directions Popup** — See the item's location and choose a starting point.
 
 ![Directions popup showing the item location and the visitor's starting point](docs/screenshots/directions-popup.png)
 
 
-**Directions Spanish interface** — search the collection and view directions with the interface in Spanish. Searches match the item titles stored in the collection.
+**Directions English/ Spanish Interface** — Search the collection and view directions in English as well as in Spanish.
 
 ![Directions displayed in Spanish across two museum floors](docs/screenshots/directions-spanish.png)
 
-**Browse by location** — select a floor and room, shown here in high contrast.
+**Browse by Location** — Search artwork thats available on your current floor.
 
 ![Browse by location with the high-contrast theme](docs/screenshots/browse-high-contrast.png)
 

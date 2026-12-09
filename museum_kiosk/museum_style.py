@@ -101,6 +101,12 @@ class MuseumStyle:
                         focuscolor=colors["accent_text"], padding=(px(32), px(16)),
                         font=(self.body_font[0], -px(18), "bold"))
         style.map("DirectionsAction.TButton", background=[("active", colors["accent_hover"])])
+        style.configure("CollectionDirections.TButton", background="#ed0129", foreground="#ffffff",
+                        bordercolor="#ed0129", focuscolor="#ffffff", padding=(px(32), px(16)),
+                        font=(self.body_font[0], -px(18), "bold"))
+        style.map("CollectionDirections.TButton", background=[("disabled", colors["hover"]),
+                                                              ("active", "#ba0120")],
+                  foreground=[("disabled", colors["muted"])])
         style.configure("EmployeeSignOut.TButton", background=colors["accent"],
                         foreground=colors["accent_text"], bordercolor=colors["accent"],
                         focuscolor=colors["accent_text"], padding=(px(20), px(12)),

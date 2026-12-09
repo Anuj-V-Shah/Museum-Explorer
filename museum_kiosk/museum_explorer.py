@@ -89,7 +89,7 @@ class MuseumApp:
         menu = ttk.Frame(header)
         menu.grid(row=0, column=1)
         self.menu = menu
-        self.floors_button = ttk.Button(menu, text="Floors", command=self.show_floors, style="Header.TButton")
+        self.floors_button = ttk.Button(menu, text="3D Tour", command=self.show_floors, style="Header.TButton")
         self.floors_button.pack(side="left", padx=(0, 12))
         self.directions_button = ttk.Button(menu, text="Transit", command=self.show_directions,
                                             style="Header.TButton")
@@ -167,6 +167,8 @@ class MuseumApp:
             self._update_theme_button()
             self._show_date(datetime.now())
         self.header.configure(padding=(self.styles.px(24 if compact else 38), self.styles.px(17)))
+        if self.visitor_page is not None:
+            self.visitor_page.set_caption_right_margin(24 if compact else 38)
 
     def _resize_logo(self):
         size = self.styles.px(38)
@@ -195,6 +197,7 @@ class MuseumApp:
             button.pack_configure(padx=(0, self.styles.px(12)))
         if self.visitor_page is not None:
             self.visitor_page.set_scale(self.styles)
+            self.visitor_page.set_caption_right_margin(24 if self.compact_header else 38)
         if self.login_page is not None:
             self.login_page.set_scale(self.styles)
         if self.collection_page is not None:
@@ -396,6 +399,7 @@ class MuseumApp:
         )
         self.audio_button.pack(side="left", padx=(self.styles.px(12), 0))
         self.visitor_page.pack(fill="both", expand=True)
+        self.visitor_page.set_caption_right_margin(24 if self.compact_header else 38)
         self.visitor_page.set_scale(self.styles)
 
     def _show_header(self):

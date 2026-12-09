@@ -16,7 +16,7 @@ Museum Explorer is a software engineering class project designed to help address
 
 **Directions Spanish interface** — search the collection and view directions with the interface in Spanish. Searches match the item titles stored in the collection.
 
-![Directions displayed in Spanish across three museum floors](docs/screenshots/directions-spanish.png)
+![Directions displayed in Spanish across two museum floors](docs/screenshots/directions-spanish.png)
 
 **Browse by location** — select a floor and room, shown here in high contrast.
 
@@ -61,10 +61,10 @@ The app runs as a desktop window; an internet connection is only needed when ope
 ## Using the kiosk
 
 - Select **Explore collection** to browse or search without signing in. Select **Show directions** to review the item's location, choose a starting location, and view a schematic route.
-- Select **Browse by location** from the collection or Floors screen. Choose a floor and select a room on the model to see its items. Select an item to preview its image and description or get directions.
+- Select **Browse by location** from the collection or 3D Tour screen. Choose a floor and select a room on the model to see its items. Select an item to preview its image and description or get directions.
 - Use the circular speaker button in the header (or press **F8**) to hear the current item and its route; activate it again to stop. Item information is spoken in English. Speech uses the computer's system voice; Linux requires `espeak-ng` or `espeak`.
 - The current collection records have images; records without an assigned image show an unavailable placeholder.
-- Open **Floors** to explore the campus and its rooms. Scroll, use the arrow keys, or use the timeline. The regular tour moves automatically after five seconds of inactivity; location browsing stays on the selected room.
+- Open **3D Tour** to explore the 3D campus model. Scroll, use the arrow keys, or use the timeline; the tour moves automatically after five seconds of inactivity. Select **Browse by location** to choose a floor and room, then select an item for directions. Rooms with no listed items are striped on the map and show a closed-room notice.
 - Open **Transit** for routes from the Morgan to selected destinations. **High contrast** changes the display theme, and **Español** switches supported interface text to Spanish. Collection records and some filters remain in English.
 - **Exit museum** ends the visitor session, plays the closing animation, and returns the kiosk to its entry screen.
 

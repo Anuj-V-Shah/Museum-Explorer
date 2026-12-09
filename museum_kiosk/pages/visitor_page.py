@@ -72,6 +72,7 @@ class VisitorPage(ttk.Frame):
         self.audio_changed = audio_changed or (lambda playing: None)
         self.bind("<Destroy>", self._stop_speech_on_destroy, add="+")
         self.styles = styles
+        self.caption_right_margin = 38
         self.items = []
         self.all_items = []
         self.search_text = tk.StringVar(self)
@@ -125,9 +126,9 @@ class VisitorPage(ttk.Frame):
         self.gallery = GalleryCanvas(self, theme, styles, self._show_item)
         self.gallery.grid(row=2, column=0, sticky="nsew")
 
-        caption = ttk.Frame(self, style="EntryDesk.TFrame", padding=(18, 10))
+        caption = ttk.Frame(self, style="EntryDesk.TFrame", padding=(18, 10, 0, 10))
         self.caption = caption
-        caption.grid(row=3, column=0, sticky="ew", padx=styles.px(38))
+        caption.grid(row=3, column=0, sticky="ew", padx=(styles.px(38), styles.px(38)))
         caption.columnconfigure(0, weight=1)
         self.title = ttk.Label(caption, style="Panel.TLabel", font=(styles.heading_font[0], -27))
         self.title.grid(row=0, column=0, sticky="w")
@@ -135,9 +136,9 @@ class VisitorPage(ttk.Frame):
         self.location.grid(row=1, column=0, sticky="w")
         self.description = ttk.Label(caption, style="Panel.TLabel", justify="left")
         self.description.grid(row=2, column=0, sticky="nw", pady=(6, 0))
-        self.route_button = ttk.Button(caption, text="Show directions", style="DirectionsAction.TButton",
+        self.route_button = ttk.Button(caption, text="Show directions →", style="CollectionDirections.TButton",
                                        command=self._open_route)
-        self.route_button.grid(row=0, column=1, rowspan=3, sticky="e", padx=(20, 0))
+        self.route_button.grid(row=0, column=1, rowspan=3, sticky="e", padx=(20, 0), pady=(12, 0))
         self.route_popup = None
         self.route_label = ttk.Label(caption, style="Panel.TLabel", justify="left")
         self.route_label.grid(row=4, column=0, columnspan=2, sticky="w", pady=(7, 0))
@@ -183,10 +184,15 @@ class VisitorPage(ttk.Frame):
         self.gallery.body_font = styles.body_font
         self.gallery._draw()
         self.title.configure(font=(styles.heading_font[0], -px(27)))
-        self.caption.configure(padding=(px(18), px(10)))
-        self.caption.grid_configure(padx=px(38))
-        self.toolbar.grid_configure(padx=px(38), pady=(px(14), px(12)))
+        self.caption.configure(padding=(px(18), px(10), 0, px(10)))
+        self.caption.grid_configure(padx=(px(38), px(self.caption_right_margin)))
+        self.toolbar.grid_configure(padx=(px(38), px(self.caption_right_margin)), pady=(px(14), px(12)))
         self._fit_toolbar_width(self.toolbar.winfo_width())
+
+    def set_caption_right_margin(self, margin):
+        self.caption_right_margin = margin
+        self.caption.grid_configure(padx=(self.styles.px(38), self.styles.px(margin)))
+        self.toolbar.grid_configure(padx=(self.styles.px(38), self.styles.px(margin)))
 
     def _fit_caption(self, event):
         text_width = max(1, event.width - self.route_button.winfo_reqwidth() - self.styles.px(56))

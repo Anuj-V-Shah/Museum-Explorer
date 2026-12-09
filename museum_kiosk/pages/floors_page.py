@@ -136,16 +136,18 @@ class FloorsPage(ttk.Frame):
 
         header = ttk.Frame(self)
         header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
-        header.columnconfigure(0, weight=1)
+        header.columnconfigure(1, weight=1)
+        ttk.Button(header, text="← Back", command=go_back,
+                   style="Header.TButton").grid(row=0, column=0, rowspan=2, sticky="w", padx=(0, 20))
         self.header_title = ttk.Label(header, text="Explore the museum",
                                       font=(styles.heading_font[0], -35))
-        self.header_title.grid(row=0, column=0, sticky="w")
+        self.header_title.grid(row=0, column=1, sticky="w")
         self.header_hint = ttk.Label(
             header, text="Scroll or use ↑ and ↓ to explore.",
             style="Muted.TLabel")
-        self.header_hint.grid(row=1, column=0, sticky="w")
-        ttk.Button(header, text="← Back", command=go_back).grid(row=0, column=1, rowspan=2, sticky="e")
-        self.browse_start_button = ttk.Button(header, text="Browse by location", command=self._start_configured_browse)
+        self.header_hint.grid(row=1, column=1, sticky="w")
+        self.browse_start_button = ttk.Button(header, text="Browse by location", style="Header.TButton",
+                                              command=self._start_configured_browse)
         self.browse_start_button.grid(row=0, column=2, rowspan=2, padx=(8, 0))
         self.browse_start_button.grid_remove()
 
@@ -284,14 +286,15 @@ class FloorsPage(ttk.Frame):
         self.browse_start_button.grid_remove()
         self.browsing = True
         self.model.browsing = True
+        self._refresh_closed_rooms()
         self.model.dragging = False
         self.header_title.configure(text="Browse by location")
-        self.header_hint.configure(text="Choose a floor, then select a room on the map.")
+        self.header_hint.configure(text="Choose a floor and room, then select an item for directions. Striped rooms are closed.")
         self.browse_panel.grid()
         self.browse_floor = None
         self.model.selected_room = None
         self._clear_room_results()
-        self.position = self.target = float(CHAPTER_STARTS[1])
+        self.position = self.target = float(CHAPTER_STARTS[2])
         self._sync_browse_floor()
         self.model.show(self.position)
         self.floor_buttons[self.browse_floor].focus_set()
@@ -319,7 +322,23 @@ class FloorsPage(ttk.Frame):
         for index, button in self.floor_buttons.items():
             button.configure(style="Selected.FloorChoice.TButton" if index == self.browse_floor else "FloorChoice.TButton")
 
+    def _refresh_closed_rooms(self):
+        try:
+            locations = {item["Location"] for item in self.browse_collection.read_items()}
+        except (OSError, UnicodeError, csv.Error):
+            self.model.closed_rooms = set()
+        else:
+            self.model.closed_rooms = {room.name for floor in FLOORS for room in floor.rooms
+                                       if room.name not in locations}
+
+    def _show_empty_room(self, empty):
+        if empty:
+            self.room_list.pack_forget()
+        else:
+            self.room_list.pack(fill="both", expand=True, pady=(4, 8), before=self.room_status)
+
     def _clear_room_results(self):
+        self._show_empty_room(False)
         self.browse_items = []
         self.restroom_selected = False
         self.room_list.delete(0, "end")
@@ -337,6 +356,7 @@ class FloorsPage(ttk.Frame):
             self.refresh_floor_choices()
 
     def _choose_floor(self, floor):
+        self._refresh_closed_rooms()
         if self.animation is not None:
             self.after_cancel(self.animation)
             self.animation = None
@@ -347,13 +367,16 @@ class FloorsPage(ttk.Frame):
     def _choose_room(self, name):
         self.restroom_selected = False
         self.model.selected_room = name
+        self._refresh_closed_rooms()
+        self._show_empty_room(False)
         try:
             self.browse_items = [item for item in self.browse_collection.read_items() if item["Location"] == name]
         except (OSError, UnicodeError, csv.Error):
             self.browse_items = []
             self.room_status.configure(text="Could not read museum.csv.")
         else:
-            self.room_status.configure(text="" if self.browse_items else "No items in this room.")
+            self.room_status.configure(text="" if self.browse_items else "Room closed. No exhibition right now.")
+            self._show_empty_room(not self.browse_items)
         self.room_list.delete(0, "end")
         for item in self.browse_items:
             self.room_list.insert("end", item["Item"])
@@ -493,6 +516,7 @@ class CampusModel(TranslatedCanvas):
         self.route_step = 0
         self.browsing = False
         self.selected_room = None
+        self.closed_rooms = set()
         self.room_markers = []
         self.facility_marker = None
         self.last_marker_tick = 0.0
@@ -610,12 +634,13 @@ class CampusModel(TranslatedCanvas):
         stop = TOUR[stop_index(self.position)]
         floor_one_browse = self.browsing and stop.chapter.floor == 1 and self.route is None
         banner = ("The toilet icon marks the approximate location of all-gender restrooms. Restrooms are also on the Lower Level."
-                  if floor_one_browse else
-                  "Restrooms: Floor 1 near the Morgan Shop and on the Lower Level.")
-        measure = self.create_text(0, 0, anchor="nw", width=max(1, width - panel - 24),
-                                   text=banner, font=self.caption_font)
-        banner_height = max(54, self.bbox(measure)[3] + 16)
-        self.delete(measure)
+                  if floor_one_browse else None)
+        banner_height = 0
+        if banner:
+            measure = self.create_text(0, 0, anchor="nw", width=max(1, width - panel - 24),
+                                       text=banner, font=self.caption_font)
+            banner_height = max(54, self.bbox(measure)[3] + 16)
+            self.delete(measure)
         scene = (panel, banner_height, width, scene_bottom)
 
         if self.route is None:
@@ -631,11 +656,11 @@ class CampusModel(TranslatedCanvas):
         else:
             self._draw_route_model(scene)
         self._draw_panel(panel, scene_bottom, stop)
-        self.create_rectangle(panel, 0, width, banner_height, fill=self.theme["surface"], outline="")
-        self.create_line(panel, banner_height, width, banner_height, fill=self.theme["border"])
-        self.create_text(panel + 12, banner_height / 2, anchor="w", width=max(1, width - panel - 24),
-                         text=banner,
-                         font=self.caption_font, fill=self.theme["text"])
+        if banner:
+            self.create_rectangle(panel, 0, width, banner_height, fill=self.theme["surface"], outline="")
+            self.create_line(panel, banner_height, width, banner_height, fill=self.theme["border"])
+            self.create_text(panel + 12, banner_height / 2, anchor="w", width=max(1, width - panel - 24),
+                             text=banner, font=self.caption_font, fill=self.theme["text"])
         if self.route is None and not self.browsing:
             self._draw_timeline(width, height, stop)
 
@@ -654,6 +679,8 @@ class CampusModel(TranslatedCanvas):
             if room.name == self.selected_room:
                 color = mix(color, colors["selected"], 0.6)
             self._surface(room.outline, 0, color, colors["edge"], tags=(f"room:{room.name}",))
+            if room.name in self.closed_rooms:
+                self._hatch_room(room)
         for number, room in enumerate(floor.rooms, 1):
             x, y = self._point(*room.marker, 0)
             tags = (f"room:{room.name}",)
@@ -700,6 +727,24 @@ class CampusModel(TranslatedCanvas):
                 self.create_line(x+2, y+5, x+2, y+7, x+6, y+7, fill=ink, width=1.5, tags=tags)
                 self.facility_marker = (x, y, 1.0)
             self.animate_room_markers(time.monotonic(), force=True)
+
+    def _hatch_room(self, room):
+        """Clip diagonal black lines to the projected room polygon."""
+        points = [self._point(x, y, 0) for x, y in room.outline]
+        offsets = [y - x for x, y in points]
+        start = math.floor(min(offsets) / 10) * 10
+        end = math.ceil(max(offsets) / 10) * 10
+        for offset in range(start, end + 1, 10):
+            intersections = []
+            for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
+                d1, d2 = y1 - x1 - offset, y2 - x2 - offset
+                if (d1 <= 0 < d2) or (d2 <= 0 < d1):
+                    t = d1 / (d1 - d2)
+                    intersections.append((x1 + t * (x2 - x1), y1 + t * (y2 - y1)))
+            intersections.sort()
+            for first, second in zip(intersections[::2], intersections[1::2]):
+                self.create_line(*first, *second, fill="black", width=1,
+                                 tags=(f"room:{room.name}", "closed_room_hatch"))
 
     def animate_room_markers(self, now, force=False):
         if not self.room_markers or (not force and now - self.last_marker_tick < 0.04):

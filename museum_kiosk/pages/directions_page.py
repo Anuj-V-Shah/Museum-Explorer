@@ -104,13 +104,13 @@ class DirectionsPage(ttk.Frame):
 
         header = ttk.Frame(self)
         header.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
-        header.columnconfigure(0, weight=1)
-        ttk.Label(header, text="Transit", style="Title.Directions.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(header, text=f"{MUSEUM_NAME} · {MUSEUM_ADDRESS}", style="Muted.TLabel").grid(
-            row=1, column=0, sticky="w"
+        header.columnconfigure(1, weight=1)
+        ttk.Button(header, text="← Back", command=go_back, style="Header.TButton").grid(
+            row=0, column=0, rowspan=2, sticky="w", padx=(0, 20)
         )
-        ttk.Button(header, text="← Back", command=go_back).grid(
-            row=0, column=1, rowspan=2, sticky="e"
+        ttk.Label(header, text="Transit", style="Title.Directions.TLabel").grid(row=0, column=1, sticky="w")
+        ttk.Label(header, text=f"{MUSEUM_NAME} · {MUSEUM_ADDRESS}", style="Muted.TLabel").grid(
+            row=1, column=1, sticky="w"
         )
 
         self.map = RouteMap(self, styles.body_font[0], self.select_route)

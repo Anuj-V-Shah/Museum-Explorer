@@ -4,31 +4,25 @@ Museum Explorer is a software engineering class project designed to help address
 
 ## Screenshots
 
-**Welcome screen** — visitors can start exploring without entering a name; employees can sign in to manage the collection.
+**Welcome screen** — visitors can start exploring; employees can sign in to manage the collection.
 
-**Collection explorer** — browse artwork, search by name, get directions, and use the header's sound button to hear item information and directions.
+![Welcome screen with a visitor pass](docs/screenshots/login.png)
 
-![Collection explorer displaying artwork and visitor directions](docs/screenshots/collection-explore.png)
+**Collection explorer** — browse artwork, search, and open directions.
 
-**Museum overview** — explore a 3D-style view of the museum campus.
+![Collection explorer with artwork and a directions button](docs/screenshots/collection-explore.png)
 
-![Museum campus overview model](docs/screenshots/museum-overview.png)
+**Directions popup** — see the item's location and choose a starting point.
 
-**Floor tour** — explore the model with the high-contrast theme enabled.
+![Directions popup showing the item location and the visitor's starting point](docs/screenshots/directions-popup.png)
 
-![High-contrast floor tour highlighting the Clare Eddy Thaw Gallery](docs/screenshots/floor-tour-high-contrast.png)
+**Directions** — follow a route between museum floors.
 
-**Directions in English** — follow a route to a collection item.
+![Directions from the lower level to an item on the first floor](docs/screenshots/directions-english.png)
 
-![English directions showing a route between museum floors](docs/screenshots/directions-english.png)
+**Browse by location** — select a floor and room, shown here in high contrast.
 
-**Directions in Spanish** — switch the interface language while navigating.
-
-![Spanish directions showing a route across the first floor](docs/screenshots/directions-spanish.png)
-
-**Closing screen** — the transition shown at the end of a visitor session.
-
-![Museum Explorer closing screen](docs/screenshots/closing-screen.png)
+![Browse by location with the high-contrast theme](docs/screenshots/browse-high-contrast.png)
 
 ## Download the project
 

@@ -7,6 +7,12 @@ def rectangle(left, top, right, bottom):
     return ((left, top), (right, top), (right, bottom), (left, bottom))
 
 
+# Approximate positions translated from the supplied Floor 1 visitor plan into
+# the schematic's coordinates. Repeated entries represent separate facilities.
+FLOOR_ONE_FACILITIES = (
+    ("WC", "All-gender restrooms", (137, 358)),
+)
+
 @dataclass(frozen=True)
 class Building:
     footprint: tuple[int, int, int, int]

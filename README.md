@@ -1,6 +1,6 @@
 # Museum Explorer
 
-Museum Explorer is a software engineering class project designed to help address visitor accessibility at the Morgan Library & Museum. It explores the possibilities of Python's Tkinter GUI through an interactive kiosk for browsing the collection, exploring public floors, and finding transit routes. Features include spoken item information and directions for visitors with visual impairments, high-contrast display, Spanish interface text, and keyboard navigation for the floor tour.
+Museum Explorer is a software engineering class project designed to help address visitor accessibility at the Morgan Library & Museum. It explores the possibilities of Python's Tkinter GUI through an interactive kiosk for browsing the collection, exploring public floors, and finding transit routes. Visitors can use spoken item information, high-contrast display, Spanish interface text, and keyboard navigation. Employees can sign in to add, edit, and delete collection information.
 
 ## Screenshots
 
@@ -51,9 +51,7 @@ python3 museum.py
 On Windows, run the following in PowerShell from the project folder:
 
 ```powershell
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install Pillow
 python museum.py
 ```
 
@@ -62,8 +60,8 @@ The app runs as a desktop window; an internet connection is only needed when ope
 
 ## Using the kiosk
 
-- Select **Explore collection** to browse or search without signing in. Select a starting location and use **Show directions** for a schematic route to an available item.
-- Select **Browse by location** from the collection or Floors screen. Choose a room on the model or from the room list to see its floor and items. Select an item to preview its image and description, open it in the collection, or get directions.
+- Select **Explore collection** to browse or search without signing in. Select **Show directions** to review the item's location, choose a starting location, and view a schematic route.
+- Select **Browse by location** from the collection or Floors screen. Choose a floor and select a room on the model to see its items. Select an item to preview its image and description or get directions.
 - Use the circular speaker button in the header (or press **F8**) to hear the current item and its route; activate it again to stop. Item information is spoken in English. Speech uses the computer's system voice; Linux requires `espeak-ng` or `espeak`.
 - The current collection records have images; records without an assigned image show an unavailable placeholder.
 - Open **Floors** to explore the campus and its rooms. Scroll, use the arrow keys, or use the timeline. The regular tour moves automatically after five seconds of inactivity; location browsing stays on the selected room.
@@ -72,7 +70,7 @@ The app runs as a desktop window; an internet connection is only needed when ope
 
 ## Collection and employee access
 
-Collection data is stored in `data/museum.csv`. Employees can sign in to manage the collection.
+Collection data is stored in `data/museum.csv`. Employees can sign in to search the collection, add items, edit item information, or delete an item from its edit screen.
 
 To create an employee account, open a terminal in the project folder and run the command below, replacing `Your Name` with the employee's name:
 

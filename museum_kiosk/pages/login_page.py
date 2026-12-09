@@ -169,14 +169,8 @@ class LoginPage(ttk.Frame):
         self.badge.set_theme(theme)
 
     def _name_changed(self, *_):
-        name = self.name.get()
-        uppercase = name.upper()
-        if name != uppercase:
-            cursor = self.name_entry.index("insert")
-            self.name.set(uppercase)
-            self.name_entry.icursor(len(name[:cursor].upper()))
         self._clear_status()
-        self.badge.set_pass(self.role, uppercase)
+        self.badge.set_pass(self.role, self.name.get())
 
     def _clear_status(self, *_):
         self.status.set("")

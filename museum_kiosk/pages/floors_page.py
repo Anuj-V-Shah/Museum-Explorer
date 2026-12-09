@@ -9,10 +9,10 @@ from tkinter import ttk
 
 from PIL import Image, ImageOps, ImageTk
 from museum_kiosk.museum_floors import (
-    BUILDINGS, CENTRAL_PAVILION, EAST_WING, FLOORS, GLAZED_LINK, ROAD, SITE,
+    BUILDINGS, CENTRAL_PAVILION, EAST_WING, FLOORS, FLOOR_ONE_FACILITIES, GLAZED_LINK, ROAD, SITE,
     WEST_WING, rectangle,
 )
-from museum_kiosk.museum_routes import FLOOR_CHANGE, route_for
+from museum_kiosk.museum_routes import FLOOR_CHANGE, RESTROOM, RESTROOM_ITEM, route_for
 from museum_kiosk.museum_style import THEMES
 from museum_kiosk.museum_i18n import TranslatedCanvas
 
@@ -124,7 +124,8 @@ class FloorsPage(ttk.Frame):
         self.browse_collection = None
         self.open_item = None
         self.browse_items = []
-        self.room_names = {f"{floor.name} · {room.name}": room.name for floor in FLOORS for room in floor.rooms}
+        self.restroom_selected = False
+        self.browse_floor = None
         self.route_step = 0
         self.route_scroll = 0.0
         self.last_route_scroll = 0.0
@@ -151,14 +152,20 @@ class FloorsPage(ttk.Frame):
         self.model = CampusModel(self, styles, self.move_to, self._step_route)
         self.model.grid(row=1, column=0, sticky="nsew")
         self.model.select_room = self._select_room_from_map
+        self.model.select_facility = self._select_facility_from_map
         self.browse_panel = ttk.Frame(self, padding=(16, 8))
         self.browse_panel.grid(row=1, column=1, sticky="nsew")
         self.browse_panel.grid_remove()
-        ttk.Label(self.browse_panel, text="Select a room", style="Field.Panel.TLabel").pack(anchor="w")
-        self.room_choice = ttk.Combobox(self.browse_panel, state="readonly", width=29,
-                                        values=tuple(self.room_names))
-        self.room_choice.pack(fill="x", pady=(4, 12))
-        self.room_choice.bind("<<ComboboxSelected>>", self._choose_room)
+        ttk.Label(self.browse_panel, text="Select a floor", style="Field.Panel.TLabel").pack(anchor="w")
+        floor_buttons = ttk.Frame(self.browse_panel)
+        floor_buttons.pack(fill="x", pady=(4, 12))
+        floor_buttons.columnconfigure((0, 1), weight=1, uniform="floor_buttons")
+        self.floor_buttons = {}
+        for floor_index, row, column, span in ((1, 0, 0, 1), (0, 0, 1, 1), (2, 1, 0, 2)):
+            button = ttk.Button(floor_buttons, text=FLOORS[floor_index].name,
+                                style="FloorChoice.TButton", command=lambda index=floor_index: self._choose_floor(index))
+            button.grid(row=row, column=column, columnspan=span, sticky="ew", padx=2, pady=2)
+            self.floor_buttons[floor_index] = button
         ttk.Label(self.browse_panel, text="Items in this room", style="Field.Panel.TLabel").pack(anchor="w")
         self.room_list = tk.Listbox(self.browse_panel, height=6, width=29, exportselection=False)
         self.room_list.pack(fill="both", expand=True, pady=(4, 8))
@@ -171,11 +178,9 @@ class FloorsPage(ttk.Frame):
         self.item_image.pack(anchor="w", pady=(8, 0))
         self.item_description = ttk.Label(self.browse_panel, wraplength=240, justify="left")
         self.item_description.pack(anchor="w", pady=(8, 0))
-        self.open_button = ttk.Button(self.browse_panel, text="Open item", command=self._open_selected)
-        self.open_button.pack(anchor="w", pady=(8, 0))
-        self.open_button.state(["disabled"])
-        self.item_route_button = ttk.Button(self.browse_panel, text="Show directions", command=self._route_selected)
-        self.item_route_button.pack(anchor="w", pady=(4, 0))
+        self.item_route_button = ttk.Button(self.browse_panel, text="Show directions",
+                                            command=self._route_selected, style="BrowseDirections.TButton")
+        self.item_route_button.pack(fill="x", pady=(4, 0))
         self.item_route_button.state(["disabled"])
         self._bind_controls(self)
         self.set_theme(theme)
@@ -204,6 +209,8 @@ class FloorsPage(ttk.Frame):
         now = time.monotonic()
         elapsed = max(0.0, now - max(self.last_idle_tick, self.last_activity + IDLE_SECONDS))
         self.last_idle_tick = now
+        if self.browsing and self.winfo_viewable():
+            self.model.animate_room_markers(now)
         if (elapsed and self.winfo_viewable() and self.route is None and not self.browsing and not self.model.dragging
                 and self.position < LAST_STOP):
             if self.animation is not None:
@@ -277,19 +284,17 @@ class FloorsPage(ttk.Frame):
         self.browse_start_button.grid_remove()
         self.browsing = True
         self.model.browsing = True
+        self.model.dragging = False
         self.header_title.configure(text="Browse by location")
-        self.header_hint.configure(text="Select a room to see what’s inside.")
+        self.header_hint.configure(text="Choose a floor, then select a room on the map.")
         self.browse_panel.grid()
-        self.room_choice.set("")
-        self.room_list.delete(0, "end")
-        self.room_status.configure(text="")
-        self.item_description.configure(text="")
-        self.item_image.configure(image="")
-        self.open_button.state(["disabled"])
-        self.item_route_button.state(["disabled"])
+        self.browse_floor = None
+        self.model.selected_room = None
+        self._clear_room_results()
         self.position = self.target = float(CHAPTER_STARTS[1])
+        self._sync_browse_floor()
         self.model.show(self.position)
-        self.room_choice.focus_set()
+        self.floor_buttons[self.browse_floor].focus_set()
 
     def end_browse(self):
         self.browsing = False
@@ -302,15 +307,46 @@ class FloorsPage(ttk.Frame):
     def _select_room_from_map(self, name):
         if not self.browsing:
             return
-        key = next((key for key, room in self.room_names.items() if room == name), None)
-        if key:
-            self.room_choice.set(key)
-            self._choose_room()
+        self._choose_room(name)
 
-    def _choose_room(self, event=None):
-        name = self.room_names.get(self.room_choice.get())
-        if not name:
-            return
+    def _select_facility_from_map(self, name):
+        self._clear_room_results()
+        self.restroom_selected = True
+        self.room_status.configure(text="Restrooms on Floor 1 near the Morgan Shop. Directions start from your selected location.")
+        self.item_route_button.state(["!disabled"])
+
+    def refresh_floor_choices(self):
+        for index, button in self.floor_buttons.items():
+            button.configure(style="Selected.FloorChoice.TButton" if index == self.browse_floor else "FloorChoice.TButton")
+
+    def _clear_room_results(self):
+        self.browse_items = []
+        self.restroom_selected = False
+        self.room_list.delete(0, "end")
+        self.room_status.configure(text="")
+        self.item_description.configure(text="")
+        self.item_image.configure(image="")
+        self.item_route_button.state(["disabled"])
+
+    def _sync_browse_floor(self):
+        floor = TOUR[stop_index(self.position)].chapter.floor
+        if floor != self.browse_floor:
+            self.browse_floor = floor
+            self.model.selected_room = None
+            self._clear_room_results()
+            self.refresh_floor_choices()
+
+    def _choose_floor(self, floor):
+        if self.animation is not None:
+            self.after_cancel(self.animation)
+            self.animation = None
+        self.position = self.target = float(CHAPTER_STARTS[floor + 1])
+        self._sync_browse_floor()
+        self.model.show(self.position)
+
+    def _choose_room(self, name):
+        self.restroom_selected = False
+        self.model.selected_room = name
         try:
             self.browse_items = [item for item in self.browse_collection.read_items() if item["Location"] == name]
         except (OSError, UnicodeError, csv.Error):
@@ -323,7 +359,6 @@ class FloorsPage(ttk.Frame):
             self.room_list.insert("end", item["Item"])
         self.item_description.configure(text="")
         self.item_image.configure(image="")
-        self.open_button.state(["disabled"])
         self.item_route_button.state(["disabled"])
         stop = next((i for i, entry in enumerate(TOUR) if entry.room is not None
                      and FLOORS[entry.chapter.floor].rooms[entry.room].name == name), None)
@@ -352,7 +387,6 @@ class FloorsPage(ttk.Frame):
                 self.item_image.configure(image=self.room_photo)
             except (OSError, ValueError):
                 pass
-        self.open_button.state(["!disabled"])
         available = route_for("Gilbert Court · Floor 1", item) is not None
         self.item_route_button.state(["!disabled"] if available else ["disabled"])
 
@@ -363,6 +397,9 @@ class FloorsPage(ttk.Frame):
         return "break"
 
     def _route_selected(self):
+        if self.restroom_selected:
+            self.browse_directions(RESTROOM_ITEM)
+            return
         selected = self.room_list.curselection()
         if selected:
             self.browse_directions(self.browse_items[selected[0]])
@@ -393,17 +430,23 @@ class FloorsPage(ttk.Frame):
         return "break"
 
     def _step(self, direction):
+        if self.browsing:
+            return "break"
         if self.route is not None:
             return self._step_route(direction)
         return self.move_to(stop_index(self.target) + direction)
 
     def _jump_to_end(self, last):
+        if self.browsing:
+            return "break"
         if self.route is not None:
             return self._step_route((len(self.route.points) - 1 if last else 0) - self.route_step)
         return self.move_to(LAST_STOP if last else 0)
 
     def _wheel(self, event):
         self._record_activity()
+        if self.browsing:
+            return "break"
         if not event.delta:
             return "break"
         units = event.delta / 120 if self.window_system != "aqua" or abs(event.delta) >= 120 else event.delta / 3
@@ -428,6 +471,8 @@ class FloorsPage(ttk.Frame):
         else:
             self.position = self.target - remaining
             self.animation = self.after(16, self._animate)
+        if self.browsing:
+            self._sync_browse_floor()
         self.model.show(self.position)
 
 
@@ -447,7 +492,12 @@ class CampusModel(TranslatedCanvas):
         self.route = None
         self.route_step = 0
         self.browsing = False
+        self.selected_room = None
+        self.room_markers = []
+        self.facility_marker = None
+        self.last_marker_tick = 0.0
         self.select_room = None
+        self.select_facility = None
         self.dragging = False
         self.touch_start_y = None
         self.bind("<Configure>", self._draw)
@@ -477,13 +527,15 @@ class CampusModel(TranslatedCanvas):
 
     def _hover(self, event):
         cursor = "" if self.route is not None else (
-            "hand2" if (self._chapter_link() or self._on_track(event.x, event.y)
-                        or (self.browsing and self._room_at(event.x, event.y))) else "")
+            "hand2" if ((not self.browsing and self._chapter_link()) or self._on_track(event.x, event.y)
+                        or (self.browsing and (self._facility_at(event.x, event.y)
+                                               or self._room_at(event.x, event.y)))) else "")
         if self.cget("cursor") != cursor:
             self.configure(cursor=cursor)
 
     def _on_track(self, x, y):
-        return (self.route is None and TIMELINE_GUTTER - 12 <= x <= self.winfo_width() - TIMELINE_GUTTER + 12
+        return (self.route is None and not self.browsing
+                and TIMELINE_GUTTER - 12 <= x <= self.winfo_width() - TIMELINE_GUTTER + 12
                 and abs(y - (self.winfo_height() - 42)) <= 10)
 
     def _click(self, event):
@@ -495,13 +547,26 @@ class CampusModel(TranslatedCanvas):
             self.dragging = True
             self._drag(event)
             return
+        facility = self._facility_at(event.x, event.y) if self.browsing else None
+        if facility and self.select_facility:
+            self.select_facility(facility)
+            return
         room = self._room_at(event.x, event.y) if self.browsing else None
         if room and self.select_room:
             self.select_room(room)
             return
+        if self.browsing:
+            return
         tag = self._chapter_link()
         if tag:
             self.move_to(int(tag.split(":")[1]))
+
+    def _facility_at(self, x, y):
+        for item in reversed(self.find_overlapping(x, y, x, y)):
+            for tag in self.gettags(item):
+                if tag.startswith("facility:"):
+                    return tag[len("facility:"):]
+        return None
 
     def _room_at(self, x, y):
         stop = TOUR[stop_index(self.position)]
@@ -537,11 +602,21 @@ class CampusModel(TranslatedCanvas):
         if width < 300 or height < 200:
             return
         self.delete("all")
+        self.room_markers = []
+        self.facility_marker = None
         panel = (min(340, max(300, round(width * 0.28))) if self.route is not None
                  else min(260, max(202, round(width * 0.25))))
-        scene_bottom = height if self.route is not None else height - 67
-        scene = (panel, 0, width, scene_bottom)
+        scene_bottom = height if self.route is not None or self.browsing else height - 67
         stop = TOUR[stop_index(self.position)]
+        floor_one_browse = self.browsing and stop.chapter.floor == 1 and self.route is None
+        banner = ("The toilet icon marks the approximate location of all-gender restrooms. Restrooms are also on the Lower Level."
+                  if floor_one_browse else
+                  "Restrooms: Floor 1 near the Morgan Shop and on the Lower Level.")
+        measure = self.create_text(0, 0, anchor="nw", width=max(1, width - panel - 24),
+                                   text=banner, font=self.caption_font)
+        banner_height = max(54, self.bbox(measure)[3] + 16)
+        self.delete(measure)
+        scene = (panel, banner_height, width, scene_bottom)
 
         if self.route is None:
             for x in range(panel + 26, width, 26):
@@ -556,7 +631,12 @@ class CampusModel(TranslatedCanvas):
         else:
             self._draw_route_model(scene)
         self._draw_panel(panel, scene_bottom, stop)
-        if self.route is None:
+        self.create_rectangle(panel, 0, width, banner_height, fill=self.theme["surface"], outline="")
+        self.create_line(panel, banner_height, width, banner_height, fill=self.theme["border"])
+        self.create_text(panel + 12, banner_height / 2, anchor="w", width=max(1, width - panel - 24),
+                         text=banner,
+                         font=self.caption_font, fill=self.theme["text"])
+        if self.route is None and not self.browsing:
             self._draw_timeline(width, height, stop)
 
     def _draw_browse_floor(self, scene, stop):
@@ -571,9 +651,71 @@ class CampusModel(TranslatedCanvas):
             self._surface(outline, 0, "", colors["guide"])
         for number, room in enumerate(floor.rooms):
             color = ROOM_PALETTE[(index * 3 + number) % len(ROOM_PALETTE)]
-            if number == stop.room:
+            if room.name == self.selected_room:
                 color = mix(color, colors["selected"], 0.6)
             self._surface(room.outline, 0, color, colors["edge"], tags=(f"room:{room.name}",))
+        for number, room in enumerate(floor.rooms, 1):
+            x, y = self._point(*room.marker, 0)
+            tags = (f"room:{room.name}",)
+            circle = self.create_oval(x-12, y-12, x+12, y+12, fill=self.theme["accent"],
+                                      outline=self.theme["accent_text"], width=2, tags=tags)
+            label = self.create_text(x, y, text=str(number), fill=self.theme["accent_text"],
+                                     font=(self.label_font[0], -12, "bold"), tags=tags)
+            self.room_markers.append((circle, label, x, y))
+        self.animate_room_markers(time.monotonic(), force=True)
+        if index == 1:
+            occupied = [(x, y) for _, _, x, y in self.room_markers]
+            placed = []
+            for code, name, marker in FLOOR_ONE_FACILITIES:
+                original_x, original_y = self._point(*marker, 0)
+                x, y = original_x, original_y
+                # Spread nearby labels at small window sizes; leader lines retain
+                # their connection to the approximate location on the plan.
+                for radius in range(0, 121, 8):
+                    candidates = [(original_x, original_y)] if radius == 0 else [
+                        (original_x + radius * math.cos(angle * math.pi / 8),
+                         original_y + radius * math.sin(angle * math.pi / 8)) for angle in range(16)]
+                    available = [(cx, cy) for cx, cy in candidates
+                                 if scene[0] + 13 <= cx <= scene[2] - 13
+                                 and scene[1] + 10 <= cy <= scene[3] - 10
+                                 and all(abs(cx - ox) >= 28 or abs(cy - oy) >= 22 for ox, oy in occupied)]
+                    if available:
+                        x, y = available[0]
+                        break
+                occupied.append((x, y))
+                placed.append((code, name, original_x, original_y, x, y))
+            for _, _, original_x, original_y, x, y in placed:
+                if math.hypot(x - original_x, y - original_y) > 2:
+                    self.create_line(original_x, original_y, x, y, fill=self.theme["accent"], width=1)
+            for code, name, _, _, x, y in placed:
+                tags = (f"facility:{name}", "restroom_marker")
+                self.create_oval(x-14, y-14, x+14, y+14, fill=self.theme["surface"],
+                                 outline=self.theme["accent"], width=2, tags=tags)
+                # A simple toilet pictogram, inspired by the visitor's reference.
+                ink = self.theme["accent"]
+                self.create_rectangle(x-8, y-7, x-3, y+1, outline=ink, width=1.5, tags=tags)
+                self.create_line(x-3, y, x+8, y, fill=ink, width=2, tags=tags)
+                self.create_arc(x-3, y-5, x+8, y+7, start=180, extent=180,
+                                style="arc", outline=ink, width=1.5, tags=tags)
+                self.create_line(x+2, y+5, x+2, y+7, x+6, y+7, fill=ink, width=1.5, tags=tags)
+                self.facility_marker = (x, y, 1.0)
+            self.animate_room_markers(time.monotonic(), force=True)
+
+    def animate_room_markers(self, now, force=False):
+        if not self.room_markers or (not force and now - self.last_marker_tick < 0.04):
+            return
+        self.last_marker_tick = now
+        pulse = (1 + math.sin(now * 2 * math.pi / 1.6)) / 2
+        radius = 11 + 3 * pulse
+        font_size = round(11 + 3 * pulse)
+        for circle, label, x, y in self.room_markers:
+            self.coords(circle, x-radius, y-radius, x+radius, y+radius)
+            self.itemconfigure(label, font=(self.label_font[0], -font_size, "bold"))
+        if self.facility_marker:
+            x, y, previous_scale = self.facility_marker
+            scale = 1.0 + 0.22 * pulse
+            tk.Canvas.scale(self, "restroom_marker", x, y, scale / previous_scale, scale / previous_scale)
+            self.facility_marker = (x, y, scale)
 
     def _draw_route_model(self, scene):
         colors = self.colors
@@ -639,7 +781,9 @@ class CampusModel(TranslatedCanvas):
     def _draw_model(self, scene):
         position = self.position / LAST_STOP
         opening = ramp(position, 0.0, 0.10)
-        street = ramp(position, 0.78, 1.0)
+        # Keep the floor plan visible through the final lower-level room; the
+        # street-level section starts only after that room's tour stop.
+        street = ramp(self.position, LAST_STOP - 1, LAST_STOP)
         shell = 1 - opening
         plan_heights = (
             blend(48, 84, opening),
@@ -974,7 +1118,8 @@ class CampusModel(TranslatedCanvas):
             active = index == self.route_step
             final = index == len(self.route.points) - 1
             if final:
-                instruction = "Look for this item in the room."
+                instruction = ("Near the Morgan Shop. Location is approximate."
+                               if self.route.destination == RESTROOM else "Look for this item in the room.")
             elif self.route.points[index + 1].floor != route_point.floor:
                 next_floor = FLOORS[self.route.points[index + 1].floor].name
                 instruction = f"Take the elevator or stairs to {next_floor}."
@@ -983,6 +1128,8 @@ class CampusModel(TranslatedCanvas):
                 if next_point.name == FLOOR_CHANGE:
                     instruction = ("Go to the elevator or stairs by Gilbert Court." if route_point.floor == 1
                                    else "Go to the elevator or stairs.")
+                elif next_point.name == RESTROOM:
+                    instruction = "Head toward the Morgan Shop."
                 else:
                     instruction = f"Follow signs to {next_point.name}."
             number = self.create_text(x, y, text=f"{index + 1}.", anchor="nw",

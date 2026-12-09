@@ -3,10 +3,12 @@
 import csv
 import math
 import tkinter as tk
+import time
+from collections import OrderedDict
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from PIL import Image, ImageFilter, ImageOps, ImageTk
+from PIL import Image, ImageFilter, ImageGrab, ImageOps, ImageTk
 
 from museum_kiosk.museum_collection import CATEGORIES
 from museum_kiosk.museum_floors import FLOORS
@@ -58,12 +60,6 @@ ROOM_COLORS = {
 }
 ITEM_ANGLE = 0.49
 FOCAL_RATIO = 0.70
-LOCATION_GROUPS = {
-    floor: tuple(location for location in LOCATIONS if location.endswith(f" · {floor}"))
-    for floor in ("Floor 2", "Floor 1", "Lower Level")
-}
-
-
 class VisitorPage(ttk.Frame):
     """Display the current item and let visitors jump to an item by name."""
 
@@ -138,50 +134,15 @@ class VisitorPage(ttk.Frame):
         self.location = ttk.Label(caption, style="Intro.Panel.TLabel")
         self.location.grid(row=1, column=0, sticky="w")
         self.description = ttk.Label(caption, style="Panel.TLabel", justify="left")
-        self.description.grid(row=2, column=0, columnspan=2, sticky="nw", pady=(6, 0))
-        route_bar = ttk.Frame(caption, style="EntryDesk.TFrame")
-        self.route_bar = route_bar
-        route_bar.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(12, 0))
-        route_bar.columnconfigure(1, weight=1)
-        ttk.Label(route_bar, text="You are here", style="Field.Panel.TLabel").grid(
-            row=0, column=0, sticky="w", padx=(0, 12))
-        self.start_label = ttk.Label(route_bar, style="Panel.TLabel")
-        self.start_label.grid(row=0, column=1, sticky="w")
-        self.change_button = ttk.Button(route_bar, text="Change location",
-                                        command=self._toggle_start_picker)
-        self.change_button.grid(row=0, column=2, padx=(12, 0))
-        self.route_button = ttk.Button(route_bar, text="Show directions", style="Primary.TButton",
+        self.description.grid(row=2, column=0, sticky="nw", pady=(6, 0))
+        self.route_button = ttk.Button(caption, text="Show directions", style="DirectionsAction.TButton",
                                        command=self._open_route)
-        self.route_button.grid(row=0, column=3, sticky="e", padx=(12, 0))
-        self.location_picker = ttk.Frame(route_bar, style="EntryDesk.TFrame")
-        self.location_picker.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(12, 0))
-        self.location_picker.grid_remove()
-        self.location_picker.columnconfigure(0, weight=1)
-        ttk.Label(self.location_picker, text="1. Select a floor", style="Field.Panel.TLabel").grid(
-            row=0, column=0, sticky="w")
-        floor_bar = ttk.Frame(self.location_picker, style="EntryDesk.TFrame")
-        floor_bar.grid(row=1, column=0, sticky="w", pady=(4, 10))
-        self.floor_buttons = {}
-        for floor in LOCATION_GROUPS:
-            button = ttk.Button(floor_bar, text=floor, style="Start.TButton",
-                                command=lambda selected=floor: self.set_start(LOCATION_GROUPS[selected][1]))
-            button.pack(side="left", padx=(0, 6))
-            self.floor_buttons[floor] = button
-        ttk.Label(self.location_picker, text="2. Select an area", style="Field.Panel.TLabel").grid(
-            row=2, column=0, sticky="w")
-        self.area_text = tk.StringVar(self)
-        self.area_box = ttk.Combobox(self.location_picker, textvariable=self.area_text,
-                                     state="readonly", style="Browse.TCombobox",
-                                     font=styles.body_font, width=30)
-        self.area_box.grid(row=3, column=0, sticky="ew", pady=(4, 0))
-        self.area_box.bind("<<ComboboxSelected>>", self._select_area)
-        self.active_start_floor = None
+        self.route_button.grid(row=0, column=1, rowspan=3, sticky="e", padx=(20, 0))
+        self.route_popup = None
         self.route_label = ttk.Label(caption, style="Panel.TLabel", justify="left")
         self.route_label.grid(row=4, column=0, columnspan=2, sticky="w", pady=(7, 0))
         self.route_label.grid_remove()
         caption.bind("<Configure>", self._fit_caption)
-        route_bar.bind("<Configure>", self._fit_route_bar)
-        self.route_compact = False
 
         self.arrows = []
         for direction, label in ((-1, "←"), (1, "→")):
@@ -217,7 +178,6 @@ class VisitorPage(ttk.Frame):
     def set_scale(self, styles):
         px = styles.px
         self.category_box.configure(font=styles.body_font)
-        self.area_box.configure(font=styles.body_font)
         self.entry.configure(font=styles.body_font)
         self.suggestions.configure(font=styles.body_font)
         self.gallery.body_font = styles.body_font
@@ -227,11 +187,11 @@ class VisitorPage(ttk.Frame):
         self.caption.grid_configure(padx=px(38))
         self.toolbar.grid_configure(padx=px(38), pady=(px(14), px(12)))
         self._fit_toolbar_width(self.toolbar.winfo_width())
-        self._fit_route_bar_width(self.route_bar.winfo_width())
 
     def _fit_caption(self, event):
-        self.title.configure(wraplength=max(1, event.width - 36))
-        self.description.configure(wraplength=max(1, event.width - 36))
+        text_width = max(1, event.width - self.route_button.winfo_reqwidth() - self.styles.px(56))
+        self.title.configure(wraplength=text_width)
+        self.description.configure(wraplength=text_width)
         self.route_label.configure(wraplength=max(1, event.width - 36))
 
     def _fit_toolbar(self, event):
@@ -264,26 +224,6 @@ class VisitorPage(ttk.Frame):
             self.suggestions.grid_remove()
         if not message_visible:
             self.search_message.grid_remove()
-
-    def _fit_route_bar(self, event):
-        self._fit_route_bar_width(event.width)
-
-    def _fit_route_bar_width(self, width):
-        compact = width < 650 * self.styles.scale
-        if compact == self.route_compact:
-            return
-        picker_visible = bool(self.location_picker.winfo_manager())
-        self.route_compact = compact
-        if compact:
-            self.change_button.grid_configure(row=1, column=0, columnspan=2, sticky="w", padx=0, pady=(6, 0))
-            self.route_button.grid_configure(row=1, column=3, sticky="e", pady=(6, 0))
-            self.location_picker.grid_configure(row=2)
-        else:
-            self.change_button.grid_configure(row=0, column=2, columnspan=1, sticky="", padx=(12, 0), pady=0)
-            self.route_button.grid_configure(row=0, column=3, sticky="e", pady=0)
-            self.location_picker.grid_configure(row=1)
-        if not picker_visible:
-            self.location_picker.grid_remove()
 
     def _reset_gallery(self, index=0, empty_message="The collection is empty."):
         multiple = len(self.items) > 1
@@ -370,37 +310,84 @@ class VisitorPage(ttk.Frame):
 
     def set_start(self, location):
         self.here_text.set(location)
-        self.start_label.configure(text=location)
-        floor = location.rsplit(" · ", 1)[-1]
-        if floor != self.active_start_floor:
-            self.area_box.configure(values=tuple(option.rsplit(" · ", 1)[0]
-                                                 for option in LOCATION_GROUPS[floor]))
-            self.active_start_floor = floor
-        self.area_text.set(location.rsplit(" · ", 1)[0])
-        for name, button in self.floor_buttons.items():
-            button.configure(style="Selected.Start.TButton" if name == floor else "Start.TButton")
         self._update_directions()
-
-    def _select_area(self, event=None):
-        self._choose_start(f"{self.area_text.get()} · {self.active_start_floor}")
-
-    def _toggle_start_picker(self):
-        if self.location_picker.winfo_manager():
-            self.location_picker.grid_remove()
-            self.change_button.configure(text="Change location")
-        else:
-            self.location_picker.grid()
-            self.change_button.configure(text="Done")
-
-    def _choose_start(self, location):
-        self.set_start(location)
-        self.location_picker.grid_remove()
-        self.change_button.configure(text="Change location")
 
     def _open_route(self):
         item = self.items[self.gallery.active_index] if self.items and self.gallery.active_index is not None else None
-        if item is not None and self.show_route is not None:
-            self.show_route(self.here_text.get(), item)
+        if item is None or self.show_route is None or route_for(self.here_text.get(), item) is None:
+            return
+        if self.route_popup is not None and self.route_popup.winfo_exists():
+            self.route_popup.lift()
+            return
+        parent = self.winfo_toplevel()
+        parent.update_idletasks()
+        width, height = parent.winfo_width(), parent.winfo_height()
+        left, top = parent.winfo_rootx(), parent.winfo_rooty()
+        try:
+            captured = ImageGrab.grab(bbox=(left, top, left + width, top + height))
+            captured = captured.convert("RGB").resize((width, height), Image.Resampling.LANCZOS)
+            blurred = captured.filter(ImageFilter.GaussianBlur(self.styles.px(9)))
+        except (OSError, ValueError, RuntimeError):
+            blurred = None
+        backdrop = tk.Canvas(parent, highlightthickness=0, borderwidth=0)
+        backdrop.place(x=0, y=0, relwidth=1, relheight=1)
+        if blurred is not None:
+            backdrop.image = ImageTk.PhotoImage(blurred, master=backdrop)
+            backdrop.create_image(0, 0, anchor="nw", image=backdrop.image)
+        else:
+            backdrop.configure(background=THEMES[self.gallery.theme]["background"])
+            backdrop.create_rectangle(0, 0, width, height, fill=THEMES[self.gallery.theme]["muted"], outline="")
+        popup = tk.Toplevel(self)
+        self.route_popup = popup
+        popup.title("Directions")
+        popup.transient(self.winfo_toplevel())
+        popup.resizable(False, False)
+        frame = ttk.Frame(popup, padding=self.styles.px(24))
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(0, weight=1)
+        ttk.Label(frame, text="Directions", style="Section.TLabel").grid(row=0, column=0)
+        ttk.Label(frame, text="Item location", style="Field.Panel.TLabel").grid(row=1, column=0, sticky="w", pady=(16, 2))
+        route = route_for(self.here_text.get(), item)
+        destination = f"{item.get('Location', '')} · {FLOORS[route.points[-1].floor].name}"
+        ttk.Label(frame, text=destination, wraplength=self.styles.px(420)).grid(row=2, column=0, sticky="w")
+        ttk.Label(frame, text="You are here", style="Field.Panel.TLabel").grid(row=3, column=0, sticky="w", pady=(16, 2))
+        selected = tk.StringVar(popup, value=self.here_text.get())
+        ttk.Label(frame, textvariable=selected, wraplength=self.styles.px(420)).grid(row=4, column=0, sticky="w")
+        picker = ttk.Combobox(frame, textvariable=selected, values=LOCATIONS, state="readonly",
+                              style="Browse.TCombobox", font=self.styles.body_font, width=34)
+
+        def change_location():
+            picker.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+            picker.focus_set()
+
+        ttk.Button(frame, text="Change location", style="ChangeLocation.TButton",
+                   command=change_location).grid(row=6, column=0, pady=(8, 0))
+        actions = ttk.Frame(frame)
+        actions.grid(row=7, column=0, sticky="ew", pady=(20, 0))
+        actions.columnconfigure(0, weight=2, uniform="direction_actions")
+        actions.columnconfigure(1, weight=3, uniform="direction_actions")
+        ttk.Button(actions, text="← Cancel", style="DirectionsAction.TButton", command=popup.destroy).grid(row=0, column=0, sticky="ew", padx=(0, 6))
+
+        def show_directions():
+            location = selected.get()
+            popup.destroy()
+            self.route_popup = None
+            self.set_start(location)
+            self.show_route(location, item)
+
+        confirm = ttk.Button(actions, text="Show directions →", style="DirectionsAction.TButton", command=show_directions)
+        confirm.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+        def remove_backdrop(event):
+            if event.widget is popup and backdrop.winfo_exists():
+                backdrop.destroy()
+        popup.bind("<Destroy>", remove_backdrop, add="+")
+        popup.bind("<Escape>", lambda event: popup.destroy())
+        popup.update_idletasks()
+        x = parent.winfo_rootx() + max(0, (parent.winfo_width() - popup.winfo_reqwidth()) // 2)
+        y = parent.winfo_rooty() + max(0, (parent.winfo_height() - popup.winfo_reqheight()) // 2)
+        popup.geometry(f"+{x}+{y}")
+        popup.grab_set()
+        popup.focus_set()
 
     def _filter_category(self, event=None):
         category = self.category_text.get()
@@ -515,12 +502,14 @@ class GalleryCanvas(TranslatedCanvas):
         self.frame_slots = {}
         self.items = []
         self.image_originals = {}
-        self.image_cache = {}
+        self.image_cache = OrderedDict()
         self.image_composites = {}
         self.draw_images = []
         self.drag_start = None
         self.dragged = False
         self.animation = None
+        self.last_animation_time = None
+        self.drag_draw = None
         self.scroll_end = None
         self.scroll_origin = None
         window_system = self.tk.call("tk", "windowingsystem")
@@ -575,14 +564,22 @@ class GalleryCanvas(TranslatedCanvas):
         if self.animation is not None:
             self.after_cancel(self.animation)
             self.animation = None
+        self.last_animation_time = None
+        if self.drag_draw is not None:
+            self.after_cancel(self.drag_draw)
+            self.drag_draw = None
 
     def _move_to(self, target):
         self.target = target
         if self.animation is None:
+            self.last_animation_time = time.monotonic()
             self.animation = self.after(16, self._animate)
 
     def _animate(self):
         self.animation = None
+        now = time.monotonic()
+        elapsed = min(0.1, now - self.last_animation_time)
+        self.last_animation_time = now
         remaining = self.target - self.position
         if abs(remaining) < 0.004:
             self.position = self.target
@@ -590,7 +587,7 @@ class GalleryCanvas(TranslatedCanvas):
                 self.position %= self.count
                 self.target = self.position
         else:
-            self.position += remaining * 0.24
+            self.position += remaining * (1 - 0.76 ** (elapsed / 0.016))
             self.animation = self.after(16, self._animate)
         self._update_item()
         self._draw()
@@ -645,13 +642,22 @@ class GalleryCanvas(TranslatedCanvas):
             spacing = max(1, self.winfo_width() * FOCAL_RATIO * math.tan(ITEM_ANGLE))
             self.position = self.target = start_position + distance / spacing
             self._update_item()
-            self._draw()
+            if self.drag_draw is None:
+                self.drag_draw = self.after(16, self._draw_drag)
+
+    def _draw_drag(self):
+        self.drag_draw = None
+        self._draw()
 
     def _release(self, event):
         if self.drag_start is None:
             return
         start_x, start_position = self.drag_start
         self.drag_start = None
+        if self.drag_draw is not None:
+            self.after_cancel(self.drag_draw)
+            self.drag_draw = None
+            self._draw()
         self.configure(cursor="hand2")
         slot = math.floor(self.position + 0.5)
         if self.dragged:
@@ -762,10 +768,11 @@ class GalleryCanvas(TranslatedCanvas):
             self.create_rectangle(1, 1, width - 1, height - 1, outline=colors["accent"], width=2)
 
     def _photo(self, filename, corners, frame_size):
-        left = math.floor(min(x for x, _ in corners))
-        top = math.floor(min(y for _, y in corners))
-        right = math.ceil(max(x for x, _ in corners))
-        bottom = math.ceil(max(y for _, y in corners))
+        # Transform only the visible part of a frame, especially at the screen edges.
+        left = max(0, math.floor(min(x for x, _ in corners)))
+        top = max(0, math.floor(min(y for _, y in corners)))
+        right = min(self.winfo_width(), math.ceil(max(x for x, _ in corners)))
+        bottom = min(self.winfo_height(), math.ceil(max(y for _, y in corners)))
         width, height = right - left, bottom - top
         if width < 1 or height < 1:
             return None
@@ -797,11 +804,13 @@ class GalleryCanvas(TranslatedCanvas):
                 coefficients = self._perspective_coefficients(points, target)
                 image = image.transform((width, height), Image.Transform.PERSPECTIVE,
                                         coefficients, Image.Resampling.BILINEAR)
-                if len(self.image_cache) >= 80:
-                    self.image_cache.clear()
                 self.image_cache[key] = ImageTk.PhotoImage(image, master=self)
+                if len(self.image_cache) > 24:
+                    self.image_cache.popitem(last=False)
             except (OSError, ValueError, ZeroDivisionError):
                 return None
+        else:
+            self.image_cache.move_to_end(key)
         return self.image_cache[key], left, top
 
     @staticmethod

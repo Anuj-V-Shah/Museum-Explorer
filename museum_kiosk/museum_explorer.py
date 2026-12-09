@@ -22,6 +22,7 @@ from museum_kiosk.pages.login_page import LoginPage
 from museum_kiosk.museum_collection import MuseumCollection
 from museum_kiosk.museum_employees import MuseumEmployees
 from museum_kiosk.museum_info import MUSEUM_NAME
+from museum_kiosk.museum_routes import RESTROOM, RESTROOM_ITEM
 from museum_kiosk.museum_style import MuseumStyle, THEMES
 from museum_kiosk import museum_i18n
 from museum_kiosk.pages.visitor_page import VisitorPage
@@ -150,7 +151,11 @@ class MuseumApp:
         self._draw_audio_button()
 
     def _toggle_audio(self, event=None):
-        if self.visitor_page is not None and self.guide_page is None:
+        if self.visitor_page is not None and (
+            self.guide_page is None
+            or (isinstance(self.guide_page, FloorsPage) and self.guide_page.route is not None
+                and self.guide_page.route.destination != RESTROOM)
+        ):
             self.visitor_page.toggle_audio()
         return "break"
 
@@ -226,6 +231,7 @@ class MuseumApp:
         if self.visitor_page is not None:
             self.visitor_page.gallery._draw()
         if isinstance(self.guide_page, FloorsPage):
+            self.guide_page.refresh_floor_choices()
             self.guide_page.model._draw()
         elif isinstance(self.guide_page, DirectionsPage):
             self.guide_page.map._draw_overlay()
@@ -289,12 +295,17 @@ class MuseumApp:
         self.visitor_page._show_match(item)
 
     def _route_browse_item(self, item):
+        if item == RESTROOM_ITEM:
+            self.show_item_route(self.visitor_page.here_text.get(), item)
+            return
         self._open_browse_item(item)
         self.visitor_page._open_route()
 
     def show_item_route(self, start, item):
         self._show_guide(FloorsPage, self.floors_button, FloorsPage.focus_model)
         self.guide_page.set_route(start, item)
+        if self.visitor_page is not None and self.guide_page.route is not None and item != RESTROOM_ITEM:
+            self.audio_button.pack(side="left", padx=(self.styles.px(12), 0))
 
     def _show_guide(self, page_type, button, focus):
         self.audio_button.pack_forget()
@@ -355,17 +366,16 @@ class MuseumApp:
             return "Employee sign-in is unavailable. Check employees.csv."
         if employee is None:
             return "That name and password didn’t match."
-        self.show_collection(employee.upper())
+        self.show_collection(employee)
 
     def show_collection(self, name):
-        self._show_header()
-        self.clock.grid_remove()
-        self.brand.grid()
-        self.menu.grid()
+        self.header.pack_forget()
+        self.header_rule.pack_forget()
         self.exit_button.grid_remove()
         self.clear_page()
         self._set_content_padding()
-        ttk.Button(self.content, text="← Sign out", command=lambda: self.show_home("Employee")).pack(anchor="w")
+        ttk.Button(self.content, text="← Sign out", style="EmployeeSignOut.TButton",
+                   command=lambda: self.show_home("Employee")).pack(anchor="w")
         self.collection_page = CollectionPage(
             self.content, self.collection, name, self.styles.body_font, self.theme
         )

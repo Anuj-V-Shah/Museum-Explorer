@@ -2,18 +2,23 @@
 
 from dataclasses import dataclass
 
-from museum_kiosk.museum_floors import FLOORS
+from museum_kiosk.museum_floors import FLOORS, FLOOR_ONE_FACILITIES
 
 
 COURT = "Gilbert Court"
 SOUTH = "South Court"
 MARBLE = "Marble Hall"
 FLOOR_CHANGE = "Elevator or stairs"
+RESTROOM = "All-gender restrooms"
+RESTROOM_ITEM = {"Item": RESTROOM, "Category": "Restrooms", "Location": RESTROOM,
+                 "Description": "On Floor 1 near the Morgan Shop. The location is approximate.",
+                 "OnView": "Yes", "Source": ""}
 ROOM_POINTS = {
     room.name: (index, room.marker)
     for index, floor in enumerate(FLOORS)
     for room in floor.rooms
 }
+ROOM_POINTS[RESTROOM] = (1, FLOOR_ONE_FACILITIES[0][2])
 ROOM_FLOORS = {name: FLOORS[index].name for name, (index, _) in ROOM_POINTS.items()}
 ONLINE_CATEGORIES = {"Press", "Videos", "Digital Facsimile", "Online Exhibitions"}
 
@@ -99,6 +104,8 @@ def route_for(start, item):
                 add(SOUTH_POINT)
             if destination == "Morgan Stanley Gallery West":
                 add(MARBLE_POINT)
+        elif destination == RESTROOM and points[-1].name != SOUTH:
+            add(SOUTH_POINT)
     elif target_floor == 2 and destination == "Gilder Lehrman Hall":
         add(START_POINTS["West landing · Lower Level"])
 

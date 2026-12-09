@@ -96,11 +96,39 @@ class MuseumStyle:
                         foreground=colors["accent_text"], bordercolor=colors["accent"],
                         focuscolor=colors["accent_text"], padding=(px(20), px(12)))
         style.map("Primary.TButton", background=[("active", colors["accent_hover"])])
+        style.configure("DirectionsAction.TButton", background=colors["accent"],
+                        foreground=colors["accent_text"], bordercolor=colors["accent"],
+                        focuscolor=colors["accent_text"], padding=(px(32), px(16)),
+                        font=(self.body_font[0], -px(18), "bold"))
+        style.map("DirectionsAction.TButton", background=[("active", colors["accent_hover"])])
+        style.configure("EmployeeSignOut.TButton", background=colors["accent"],
+                        foreground=colors["accent_text"], bordercolor=colors["accent"],
+                        focuscolor=colors["accent_text"], padding=(px(20), px(12)),
+                        font=(self.body_font[0], -px(18), "bold"))
+        style.map("EmployeeSignOut.TButton", background=[("active", colors["accent_hover"])])
+        style.configure("ChangeLocation.TButton", background=colors["surface"], foreground=colors["text"],
+                        bordercolor=colors["accent"], lightcolor=colors["accent"],
+                        darkcolor=colors["accent"], relief="solid", borderwidth=1,
+                        padding=(px(15), px(9)), font=self.label_font)
+        style.map("ChangeLocation.TButton", background=[("active", colors["hover"])])
         style.configure("Start.TButton", padding=(px(13), px(9)), font=self.body_font)
         style.configure("Selected.Start.TButton", padding=(px(13), px(9)), font=self.body_font,
                         background=colors["hover"], foreground=colors["accent"],
                         bordercolor=colors["accent"])
         style.map("Selected.Start.TButton", background=[("active", colors["hover"])])
+        style.configure("FloorChoice.TButton", background=colors["hover"], foreground=colors["accent"],
+                        bordercolor=colors["accent"], padding=(px(13), px(9)), font=self.body_font)
+        style.map("FloorChoice.TButton", background=[("pressed", colors["accent"])],
+                  foreground=[("pressed", colors["accent_text"])])
+        style.configure("Selected.FloorChoice.TButton", background=colors["accent"],
+                        foreground=colors["accent_text"], bordercolor=colors["accent"],
+                        padding=(px(13), px(9)), font=self.body_font)
+        style.map("Selected.FloorChoice.TButton", background=[("active", colors["accent"])],
+                  foreground=[("active", colors["accent_text"])])
+        style.configure("BrowseDirections.TButton", background=colors["hover"], foreground=colors["accent"],
+                        bordercolor=colors["accent"], padding=(px(20), px(12)), font=self.label_font)
+        style.map("BrowseDirections.TButton", background=[("pressed", "!disabled", colors["accent"])],
+                  foreground=[("disabled", colors["muted"]), ("pressed", colors["accent_text"])])
         style.configure("GalleryArrow.TButton", font=(self.body_font[0], -px(24)),
                         padding=(px(15), px(11)), background=colors["surface"],
                         foreground=colors["text"], bordercolor=colors["border"])
